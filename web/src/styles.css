@@ -177,6 +177,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px var(--pad) 24px; outline
   .top-actions .top-publish { display: inline-flex; }
   main { padding-top: 24px; }
 }
+/* Con siete secciones, entre 960 y 1099px las píldoras se acercan para que quepan Publicar y la cuenta. */
+@media (min-width: 960px) and (max-width: 1099px) { .topnav a { padding: 8px 8px; } }
 
 /* ---------- Pie de página: emergencia, secciones en dos grupos, ahorro de datos y firma ---------- */
 .foot {
@@ -875,6 +877,9 @@ details.card[open] > summary { margin-bottom: 14px; }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 .cat-cell { display: inline-flex; align-items: center; gap: 8px; }
 .cat-cell svg { width: 18px; height: 18px; fill: none; stroke: var(--ink-3); stroke-width: 1.9; flex: none; }
+/* Estadísticas: las tarjetas se separan como en el resto de la app; el resumen, un poco más de las tablas. */
+.stats-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.stats-body > .stat-tiles { margin-bottom: 8px; }
 .stat-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (min-width: 720px) { .stat-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .stat-tile { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 2px; color: var(--ink); text-decoration: none; }

@@ -20,7 +20,7 @@ export function estadisticasView({ root, query }: ViewContext) {
       <form class="card filters-card inline-form" data-sfilter>
         <label class="field"><span class="label">Provincia</span><select class="select" name="province">${provinceOptions(province, 'Todo el país')}</select></label>
       </form>
-      <div data-stats></div>`,
+      <div class="stats-body" data-stats></div>`,
   );
   const box = $('[data-stats]', root)!;
   const form = $<HTMLFormElement>('[data-sfilter]', root)!;
