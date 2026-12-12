@@ -1,15 +1,12 @@
 // Inicio: en los primeros segundos, cada quien se encuentra a sí mismo en uno de dos lados
-// («Necesito ayuda» o «Quiero ayudar») con lo que puede hacer; después, cómo funciona y lo que pasa ahora.
-import { provinceName } from '../../../src/shared/territory';
-import { $, busy, fmtNum, html, mount, on, toast, whenVisible, type Html } from '../dom';
+// («Necesito ayuda» o «Quiero ayudar») con lo que puede hacer; después, cómo funciona, lo más urgente
+// y una lista corta de lo que pasa ahora, donde cada cifra lleva a su página.
+import { $, fmtNum, html, mount, whenVisible, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, type Call, type Org, type Pub } from '../api';
-import { callRow } from '../calls';
+import { api, type Pub } from '../api';
 import { links } from '../links';
-import { savedData } from '../remember';
-import { loadInto, loadStats, orgKindLabel, processSteps, pubRow, skeletonRows, verificationTag } from '../components';
+import { loadInto, loadStats, processSteps, pubRow, skeletonRows } from '../components';
 import { state, subscribe } from '../state';
-import { useGps } from '../location';
 import type { ViewContext } from '../router';
 
 /** Una puerta: ícono, qué hacer y, debajo, una línea que dice qué pasa al tocarla. */
@@ -68,52 +65,20 @@ export function inicioView({ root }: ViewContext) {
             ${door('#/organizaciones', 'building', 'Soy una organización', 'Fundación, iglesia o centro de acopio')}
           </ul>
         </section>
-        <section class="card door-track" aria-labelledby="h-track">
-          <div class="door-track-text">
-            <h2 class="sec-title" id="h-track">Seguir una entrega</h2>
-            <p class="small muted" id="home-code-hint">Con el código que te compartieron.</p>
-          </div>
-          <form class="inline-form" data-track>
-            <label class="sr" for="home-code">Código de la entrega</label>
-            <input class="input code-input" id="home-code" name="code" placeholder="ENT-XXXXXX" maxlength="12" autocomplete="off" aria-describedby="home-code-hint" required />
-            <button class="btn btn-primary" type="submit">Ver</button>
-          </form>
-        </section>
       </div>
       <section class="card how" aria-labelledby="h-how">
         <h2 class="sec-title" id="h-how">Así funciona</h2>
         ${processSteps('any')}
       </section>
-      <div class="cols">
-        <div class="stack">
-          <section class="card flush" aria-labelledby="h-urg">
-            <h2 class="sec-title" id="h-urg"><span data-urg-title></span><a href="#/necesidades?sort=urgencia">Ver todas</a></h2>
-            <div class="pad-x" data-urg-tools></div>
-            <div data-urg></div>
-          </section>
-          <section class="card flush" aria-labelledby="h-calls">
-            <h2 class="sec-title" id="h-calls">Llamados: mingas y repartos<a href="#/llamados">Ver todos</a></h2>
-            <div data-calls></div>
-          </section>
-          <section class="card flush" aria-labelledby="h-don">
-            <h2 class="sec-title" id="h-don">Donaciones disponibles<a href="#/donaciones">Ver todas</a></h2>
-            <div data-don></div>
-          </section>
-        </div>
-        <div class="stack">
-          <section class="card flush" aria-labelledby="h-prov">
-            <h2 class="sec-title" id="h-prov">Dónde falta más<a href="#/zonas">Por zona</a></h2>
-            <div data-prov></div>
-          </section>
-          <section class="card" aria-labelledby="h-now">
-            <h2 class="sec-title" id="h-now">Ahora en Ecuador<a href="#/estadisticas">Estadísticas</a></h2>
-            <div data-now></div>
-          </section>
-          <section class="card flush" aria-labelledby="h-org">
-            <h2 class="sec-title" id="h-org">Organizaciones<a href="#/organizaciones">Ver todas</a></h2>
-            <div data-org></div>
-          </section>
-        </div>
+      <div class="now-grid" data-now-grid>
+        <section class="card flush" aria-labelledby="h-urg" data-urg-card hidden>
+          <h2 class="sec-title" id="h-urg"><span data-urg-title>Lo más urgente</span><a href="#/necesidades?sort=urgencia">Ver todas</a></h2>
+          <div data-urg></div>
+        </section>
+        <section class="card flush" aria-labelledby="h-now">
+          <h2 class="sec-title" id="h-now">Ahora en Ecuador</h2>
+          <div data-now></div>
+        </section>
       </div>`,
   );
 
@@ -123,158 +88,66 @@ export function inicioView({ root }: ViewContext) {
   window.addEventListener('ea:links', renderMine);
   const unsubs = [subscribe('user', renderMine), subscribe('config', renderSos)];
 
-  const urgBox = $('[data-urg]', root)!;
-  const loadUrgent = () => {
-    const loc = state.location;
-    $('[data-urg-title]', root)!.textContent = loc ? `Necesidades cerca de ${loc.name}` : 'Necesidades urgentes';
-    mount(
-      $('[data-urg-tools]', root)!,
-      loc ? html`` : html`<button class="btn btn-secondary btn-sm" type="button" data-near>${icon('locate')} Ver las de mi zona</button>`,
-    );
-    const q = loc ? `sort=cerca&lat=${loc.lat}&lng=${loc.lng}` : 'sort=urgencia';
-    loadInto(
-      urgBox,
-      () => api.get<{ items: Pub[]; total: number }>(`/needs?${q}&limit=6`),
-      (r) =>
-        mount(
-          urgBox,
-          r.items.length
-            ? html`<ul class="rows">${r.items.map(pubRow)}</ul>`
-            : html`<p class="home-empty muted">No hay necesidades abiertas por ahora. Cuando alguien publique una, aparecerá aquí.</p>`,
-        ),
-      4,
-    );
-  };
-  loadUrgent();
-
-  // Lo que está más abajo se descarga cuando la persona llega ahí (con mala señal, lo primero carga antes).
+  // Lo de abajo se descarga cuando la persona llega ahí (con mala señal, lo primero carga antes).
   const later: (() => void)[] = [];
-  const lazyLoad = (box: HTMLElement, rows: number, run: () => void) => {
-    mount(box, skeletonRows(rows));
-    later.push(whenVisible(box, run));
-  };
-  // Los próximos llamados: primero los de la provincia que este teléfono recuerda, si hay alguno.
-  const callBox = $('[data-calls]', root)!;
-  const myProv = savedData().province_code ?? '';
-  lazyLoad(callBox, 2, () => loadInto(
-    callBox,
-    async () => {
-      const near = myProv ? await api.get<{ items: Call[] }>(`/calls?limit=3&province=${myProv}`) : { items: [] as Call[] };
-      return near.items.length ? near : api.get<{ items: Call[] }>('/calls?limit=3');
-    },
-    (r) =>
-      mount(
-        callBox,
-        r.items.length
-          ? html`<ul class="rows">${r.items.map(callRow)}</ul>`
-          : html`<p class="home-empty muted">No hay llamados por ahora. ¿Organizas una minga o un reparto? <a href="#/llamar">Haz un llamado</a>.</p>`,
-      ),
-    2,
-  ));
+  const grid = $('[data-now-grid]', root)!;
 
-  const donBox = $('[data-don]', root)!;
-  lazyLoad(donBox, 3, () => loadInto(
-    donBox,
-    () => api.get<{ items: Pub[] }>('/donations?limit=4'),
-    (r) =>
-      mount(
-        donBox,
-        r.items.length
-          ? html`<ul class="rows">${r.items.map(pubRow)}</ul>`
-          : html`<p class="home-empty muted">Aún no hay donaciones publicadas. ¿Tienes algo para dar? <a href="#/publicar/donacion">Publícalo</a>.</p>`,
-      ),
-    3,
-  ));
+  // Lo más urgente: tres necesidades (las cercanas, si el teléfono sabe dónde está). Sin necesidades, no se muestra.
+  const urgCard = $('[data-urg-card]', root)!;
+  const urgBox = $('[data-urg]', root)!;
+  later.push(whenVisible(grid, () => {
+    const loc = state.location;
+    if (loc) $('[data-urg-title]', root)!.textContent = `Cerca de ${loc.name}`;
+    const q = loc ? `sort=cerca&lat=${loc.lat}&lng=${loc.lng}` : 'sort=urgencia';
+    api
+      .get<{ items: Pub[]; total: number }>(`/needs?${q}&limit=3`)
+      .then((r) => {
+        if (!r.items.length) return;
+        mount(urgBox, html`<ul class="rows">${r.items.map(pubRow)}</ul>`);
+        urgCard.hidden = false;
+        grid.classList.add('two');
+      })
+      .catch(() => undefined);
+  }));
 
+  // Ahora en Ecuador: cada fila es una cifra que lleva a su página (necesidades, zonas, llamados, donaciones…).
   const nowBox = $('[data-now]', root)!;
-  const provBox = $('[data-prov]', root)!;
-  lazyLoad(nowBox, 5, () => loadInto(
+  const calls = html`<li>${doorLink('#/llamados', 'broom', 'Mingas y repartos', 'Llamados con lugar y hora: di «Voy»')}</li>`;
+  const stat = (href: string, ico: string, title: string, sub: string, n?: number) =>
+    html`<li>${doorLink(href, ico, title, sub, html`${n !== undefined ? html`<span class="row-end"><b class="num now-n">${fmtNum(n)}</b></span>` : ''}${icon('chevron', 'chev')}`)}</li>`;
+  mount(nowBox, skeletonRows(4));
+  later.push(whenVisible(nowBox, () => loadInto(
     nowBox,
     () => loadStats(),
     (s) => {
-      const row = (ico: string, label: string, n: number, sub = '') =>
-        html`<li class="fact-row">${icon(ico)}<span>${label}${sub ? html` <span class="muted">${sub}</span>` : ''}</span><b class="num">${fmtNum(n)}</b></li>`;
-      // Al empezar todo está en cero: una frase dice más que ocho ceros seguidos.
+      // Al empezar todo está en cero: una frase dice más que una lista de ceros.
       const total =
         s.needs.open + s.needs.covered + s.donations.available + s.deliveries.completed + s.deliveries.active +
         s.organizations.verified + s.points + s.volunteers;
       if (!total) {
-        mount(nowBox, html`<p class="muted">Todavía no hay actividad. Las cifras aparecen con la primera necesidad o donación publicada.</p>`);
+        mount(
+          nowBox,
+          html`<p class="home-empty muted">Todavía no hay actividad. Las cifras aparecen con la primera necesidad o donación publicada.</p>
+            <ul class="rows">${calls}</ul>`,
+        );
         return;
       }
       mount(
         nowBox,
-        html`<ul class="facts-list">
-          ${row('hand', 'Necesidades abiertas', s.needs.open, s.needs.critical ? `· ${fmtNum(s.needs.critical)} críticas` : '')}
-          ${row('check', 'Necesidades cubiertas', s.needs.covered)}
-          ${row('heart', 'Donaciones disponibles', s.donations.available)}
-          ${row('truck', 'Entregas recibidas', s.deliveries.completed, s.deliveries.active ? `· ${fmtNum(s.deliveries.active)} en curso` : '')}
-          ${s.deliveries.distributed_at_points ? row('hand', 'Repartos en centros de acopio', s.deliveries.distributed_at_points) : ''}
-          ${row('building', 'Organizaciones verificadas', s.organizations.verified)}
-          ${row('box', 'Centros de acopio', s.points)}
-          ${row('users', 'Voluntarios', s.volunteers)}
+        html`<ul class="rows">
+          ${stat('#/necesidades?sort=urgencia', 'hand', 'Necesidades abiertas', s.needs.critical ? `${fmtNum(s.needs.critical)} críticas` : 'Ninguna crítica', s.needs.open)}
+          ${s.needs.open ? stat('#/zonas', 'pin', 'Dónde falta más', 'Por cantón: ayuda a varias de una vez') : ''}
+          ${calls}
+          ${stat('#/donaciones', 'heart', 'Donaciones disponibles', 'Pide lo que te sirva', s.donations.available)}
+          ${stat('#/estadisticas', 'truck', 'Entregas recibidas', s.deliveries.active ? `${fmtNum(s.deliveries.active)} en camino` : 'Lo entregado, por provincia', s.deliveries.completed)}
+          ${stat('#/organizaciones', 'building', 'Organizaciones verificadas', s.points ? `${fmtNum(s.points)} centros de acopio` : 'Fundaciones, iglesias, juntas', s.organizations.verified)}
         </ul>`,
       );
     },
-    5,
-  ));
-  // Dónde falta más, por cantón: cada zona lleva a ayudar a varias necesidades de una vez.
-  lazyLoad(provBox, 3, () => loadInto(
-    provBox,
-    async () => {
-      const m = await import('./zonas');
-      return { rows: m.zoneRow, zones: (await m.loadZones()).items.slice(0, 4) };
-    },
-    ({ rows, zones }) =>
-      mount(
-        provBox,
-        zones.length ? html`<ul class="rows">${zones.map(rows)}</ul>` : html`<p class="home-empty muted">Sin necesidades abiertas por ahora.</p>`,
-      ),
-    3,
-  ));
+    4,
+  )));
 
-  const orgBox = $('[data-org]', root)!;
-  lazyLoad(orgBox, 3, () => loadInto(
-    orgBox,
-    () => api.get<{ items: Org[] }>('/organizations?limit=5'),
-    (r) =>
-      mount(
-        orgBox,
-        r.items.length
-          ? html`<ul class="rows">${r.items.map(
-              (o) => html`<li><a class="row-link compact" href="#/organizacion/${o.id}">
-                <span class="ico">${icon('building')}</span>
-                <span class="row-main"><span class="row-title">${o.name}</span>
-                  <span class="row-sub">${orgKindLabel(o.kind)}${o.province_code ? ` · ${provinceName(o.province_code)}` : ''}</span>
-                  ${o.verification_status === 'verificada' ? html`<span class="row-tags">${verificationTag('verificada')}</span>` : ''}</span>
-                ${icon('chevron', 'chev')}</a></li>`,
-            )}</ul>
-            <div class="pad"><a class="btn btn-ghost btn-sm" href="#/organizaciones/nueva">${icon('plus')} Registrar tu organización</a></div>`
-          : html`<div class="pad"><p class="muted">Aún no hay organizaciones registradas.</p>
-              <a class="btn btn-secondary btn-sm" href="#/organizaciones/nueva">Registrar una organización</a></div>`,
-      ),
-    3,
-  ));
-
-  const offs = [
-    on(root, 'click', '[data-near]', async (_e, btn) => {
-      busy(btn as HTMLButtonElement);
-      try {
-        await useGps();
-        loadUrgent();
-      } catch (err) {
-        toast((err as Error).message, 'error', 6000);
-        busy(btn as HTMLButtonElement, false);
-      }
-    }),
-    on<SubmitEvent>(root, 'submit', '[data-track]', (e, form) => {
-      e.preventDefault();
-      const code = ((form as HTMLFormElement).elements.namedItem('code') as HTMLInputElement).value.trim().toUpperCase();
-      if (code) location.hash = `/seguimiento/${encodeURIComponent(code)}`;
-    }),
-  ];
   return () => {
-    offs.forEach((o) => o());
     later.forEach((o) => o());
     unsubs.forEach((o) => o());
     window.removeEventListener('ea:links', renderMine);

@@ -359,17 +359,14 @@ a.row-title:hover { text-decoration: underline; }
 /* Dentro de una tarjeta con esquinas recortadas, el anillo de foco va por dentro para que no se corte. */
 .door-card .row-link:focus-visible, .mine-card .row-link:focus-visible, .need-cta:focus-visible { outline-offset: -3px; border-radius: 12px; }
 .need-cta:focus-visible { outline-color: #fff; }
-.door-track { display: grid; gap: 12px; }
-.door-track-text { display: grid; gap: 2px; }
-/* Listas vacías del inicio: una frase, no un bloque grande por tarjeta. */
-.home-empty { padding: 4px 16px 16px; }
-[data-urg-tools]:not(:empty) { padding-bottom: 8px; }
+/* Lo que pasa ahora: lo más urgente y una lista corta de cifras; cada fila lleva a su página. */
+.now-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.now-n { font-size: 17px; }
+.home-empty { padding: 4px 16px 12px; }
 @media (min-width: 720px) {
-  .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "need help" "track track"; gap: 16px; align-items: start; }
+  .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "need help"; gap: 16px; align-items: start; }
   .door-need { grid-area: need; }
   .door-help { grid-area: help; }
-  /* Seguir una entrega sirve a los dos lados: una franja a todo el ancho, el texto a la izquierda y el código a la derecha. */
-  .door-track { grid-area: track; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); align-items: center; gap: 16px; }
   /* Así funciona: los cuatro pasos en fila, unidos por el mismo filete. */
   .how .process { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .how .process li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; padding-bottom: 0; }
@@ -378,7 +375,9 @@ a.row-title:hover { text-decoration: underline; }
   .how .process-text { padding-top: 0; }
 }
 @media (min-width: 960px) {
-  .doors { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .doors, .now-grid.two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  /* Sin necesidades abiertas, la lista de cifras no se estira a todo el ancho. */
+  .now-grid:not(.two) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 /* Cómo funciona: el camino de la ayuda en cuatro pasos (mismo lenguaje que la línea de tiempo). */
