@@ -1,8 +1,15 @@
 // Service worker de Ecuador Ayuda: la página abre sin señal con los últimos datos públicos guardados.
 // Nunca guarda respuestas con datos privados: las que llegan con sesión o enlace de gestión traen
 // "X-Private: 1", y gestión, entregas, mensajes, avisos, cuenta y archivos no se guardan nunca.
-const VERSION = 'ea-v3';
-const SHELL = ['/', '/manifest.webmanifest', '/icons/favicon.svg', '/icons/icon-192.png'];
+const VERSION = 'ea-v4';
+const SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/icons/favicon-32.png',
+  '/icons/icon-192.png',
+  '/brand/logo-horizontal.png',
+  '/brand/logo-horizontal-oscuro.png',
+];
 // Solo lecturas públicas: listados, fichas, mapa, catálogo, estadísticas, centros, organizaciones y seguimiento.
 const PUBLIC_API = [
   /^\/api\/(config|catalog|stats|map|points|organizations|needs|donations|track)(\/[^/]+)?$/,
@@ -65,7 +72,7 @@ self.addEventListener('fetch', (event) => {
     if (isPublic) event.respondWith(networkFirst(req));
     return;
   }
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/brand/')) {
     event.respondWith(cacheFirst(req));
   }
 });

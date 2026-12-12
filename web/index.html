@@ -7,7 +7,8 @@
     <meta name="description" content="Coordinación de ayuda humanitaria en Ecuador: publica lo que necesitas o lo que puedes donar, encuentra coincidencias, coordina entregas y sigue cada una hasta que llega." />
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -17,8 +18,10 @@
     <header class="topbar">
       <div class="topbar-in">
         <a class="brand" href="#/" aria-label="Ecuador Ayuda, inicio">
-          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563EB"/><path d="M16 24.5s-7.5-4.4-7.5-9.8A4.2 4.2 0 0 1 16 12a4.2 4.2 0 0 1 7.5 2.7c0 5.4-7.5 9.8-7.5 9.8z" fill="#fff"/></svg>
-          <span>Ecuador Ayuda</span>
+          <picture>
+            <source srcset="/brand/logo-horizontal-oscuro.png" media="(prefers-color-scheme: dark)" />
+            <img class="brand-logo" src="/brand/logo-horizontal.png" alt="" width="126" height="40" />
+          </picture>
         </a>
         <nav class="topnav" aria-label="Secciones">
           <a href="#/" data-nav="inicio">Inicio</a>
@@ -36,7 +39,15 @@
       </div>
     </header>
     <div id="offline" class="offline" role="status" hidden>Sin señal. Mostramos los últimos datos guardados; lo que envíes fallará hasta que vuelva la conexión.</div>
-    <main id="main" tabindex="-1"></main>
+    <main id="main" tabindex="-1">
+      <div class="boot">
+        <picture>
+          <source srcset="/brand/marca-oscuro.png" media="(prefers-color-scheme: dark)" />
+          <img src="/brand/marca.png" alt="" width="72" height="64" fetchpriority="low" />
+        </picture>
+        <p role="status">Cargando…</p>
+      </div>
+    </main>
     <footer class="foot" id="foot"></footer>
     <nav class="tabbar" aria-label="Secciones principales">
       <a href="#/" data-nav="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg><span>Inicio</span></a>

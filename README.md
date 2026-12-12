@@ -1,4 +1,9 @@
-# Ecuador Ayuda
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/readme-vertical-oscuro.png">
+    <img src="brand/readme-vertical.png" alt="Ecuador Ayuda" width="180">
+  </picture>
+</h1>
 
 **Coordinación de ayuda humanitaria en Ecuador.** Una plataforma para que la ayuda llegue a quien la necesita, sin duplicar ni prometer de más:
 
@@ -166,4 +171,7 @@ src/shared/        Provincias y cantones, catálogo de productos, estados y text
 migrations/        SQL para SQLite/D1 y para Postgres
 web/               La página (TypeScript sin framework, Vite, Leaflet)
 tests/             Pruebas (Vitest)
+brand/             Logos originales (horizontal, vertical, corazón y solo texto, 2000 px con fondo transparente)
 ```
+
+La página usa el logo horizontal en el encabezado y el corazón como ícono de la app, favicon y pantalla de carga (en `web/public/brand` y `web/public/icons`). En modo oscuro usa versiones con el nombre en claro y el azul más luminoso. Más detalles en `DESIGN.md` (sección Brand).

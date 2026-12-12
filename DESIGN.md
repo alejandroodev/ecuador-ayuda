@@ -33,6 +33,11 @@ colors:
   marker-point: "#334155"
   whatsapp-green: "#0f7a40"
   whatsapp-green-deep: "#0b6434"
+  logo-yellow: "#fdd115"
+  logo-blue: "#012f9f"
+  logo-blue-on-dark: "#3f6fe6"
+  logo-red: "#d4122a"
+  logo-navy: "#0c2247"
 typography:
   hero:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Helvetica Neue, Arial, sans-serif"
@@ -263,6 +268,19 @@ El sistema está hecho para la peor pantalla y la peor conexión: tipografía de
 - Tarjetas blancas sobre gris frío con sombra ambiental suave; claro y oscuro por `prefers-color-scheme`.
 - Mobile-first a 375-390 px; a partir de 960 px, navegación superior con botón Publicar y dos columnas.
 
+## Brand
+
+El logo es un corazón formado por dos manos que se encuentran, con los colores de la bandera de Ecuador (amarillo #fdd115, azul #012f9f, rojo #d4122a), y el nombre en dos líneas en azul noche #0c2247. Los originales (2000 px, fondo transparente) están en `brand/`: horizontal, vertical, solo corazón y solo texto.
+
+- **Encabezado**: logo horizontal a 40px de alto (`web/public/brand/logo-horizontal.png`, archivo a 3x).
+- **Ícono de la app y favicon**: solo el corazón. Los íconos `any` van con fondo transparente; el `maskable` y el de iOS, sobre blanco (el corazón dentro de la zona segura).
+- **Carga inicial**: el corazón a 72px con "Cargando…"; aparece a los 0,6 s (en conexiones rápidas nunca se ve) y late despacio, salvo con movimiento reducido.
+- **README**: logo vertical.
+- **Modo oscuro**: versiones `-oscuro` con el nombre en #f3f4f6 y el azul del corazón en #3f6fe6, a 3,8:1 (el original queda a 1,6:1 sobre la tarjeta oscura y la mano izquierda desaparece). Se eligen con `<picture>` y `prefers-color-scheme`.
+- Los recursos de la página son PNG con paleta reducida (3-7 KB cada uno), no WebP con pérdida (15-20 KB): pesan menos en colores planos.
+
+**The Flag-Stays-In-The-Logo Rule.** Los colores de la bandera solo viven dentro del logo. La interfaz sigue con un solo azul de acción (#2563eb) y el rojo del logo no es urgencia: nunca se usan para botones, etiquetas, marcadores ni fondos.
+
 ## Colors
 
 Paleta de app de servicios: neutros grises fríos, un azul de acción, una escala de urgencia que solo aparece en necesidades y un vocabulario de marcadores para el mapa.
@@ -313,7 +331,7 @@ Paleta de app de servicios: neutros grises fríos, un azul de acción, una escal
 
 Mobile-first a 375-390 px. Contenedor de 1120px con relleno lateral de 16px. Las vistas son una columna en rejilla con 16px de separación y `minmax(0, 1fr)` en cada rejilla de una columna, para que filas desplazables (chips del mapa, tablas) no ensanchen la página.
 
-Barra superior fija de 60px (marca; campana y cuenta a la derecha) y, en el celular, barra inferior de cinco pestañas: Inicio, Mapa, **Publicar** (botón azul central), Necesidades, Donaciones. A partir de **960px** la barra inferior desaparece: la navegación pasa a píldoras arriba (Inicio, Mapa, Necesidades, Donaciones, Organizaciones, Estadísticas) con el botón Publicar, y las fichas se abren en dos columnas (1.4fr / 1fr). Formularios a dos columnas desde 600px; los diálogos son hoja inferior por debajo de 600px.
+Barra superior fija de 60px (logo horizontal; campana y cuenta a la derecha) y, en el celular, barra inferior de cinco pestañas: Inicio, Mapa, **Publicar** (botón azul central), Necesidades, Donaciones. A partir de **960px** la barra inferior desaparece: la navegación pasa a píldoras arriba (Inicio, Mapa, Necesidades, Donaciones, Organizaciones, Estadísticas) con el botón Publicar, y las fichas se abren en dos columnas (1.4fr / 1fr). Formularios a dos columnas desde 600px; los diálogos son hoja inferior por debajo de 600px.
 
 Ritmo de espacio: 6 / 8 / 12 / 16 / 24px. Filas de lista de 64px (56px las compactas).
 
@@ -362,7 +380,7 @@ Estadísticas en tablas reales: la cifra en texto tabular y, debajo, una barra d
 - **Sin señal**: franja en lavado de precaución: "Sin señal. Mostramos los últimos datos guardados…".
 - **Error de carga**: caja blanca con filete fuerte, título en tinta noche y botón para reintentar.
 - **Vacío**: centrado, ícono de 44px, título 17px (no es encabezado) y texto de 42ch.
-- **Carga**: esqueletos con brillo de tarjeta hundida a filete.
+- **Carga**: esqueletos con brillo de tarjeta hundida a filete. Antes de que cargue la página, el corazón del logo (ver Brand).
 
 ## Do's and Don'ts
 
