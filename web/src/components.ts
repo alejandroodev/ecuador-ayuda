@@ -24,6 +24,7 @@ import { icon, CATEGORY_ICON } from './icons';
 import { api, ApiError, type Catalog, type Pub, type PubItem, type Publisher, type Stats } from './api';
 import { honeypot, readForm } from './forms';
 import { isStaff } from './state';
+import { dataSaver } from './saver';
 
 type L = Record<string, string>;
 const lbl = (m: L, v: string | null | undefined) => (v ? (m[v] ?? v) : '');
@@ -264,13 +265,23 @@ export function pageHead(title: string, sub?: string | Html, actions?: Html): Ht
   return html`<div class="page-head"><div><h1>${title}</h1>${sub ? html`<p>${sub}</p>` : ''}</div>${actions ?? ''}</div>`;
 }
 
-/** Miniaturas (`?min=1`, ~20 KB); la foto completa solo se descarga al abrirla. */
+/**
+ * Miniatura pública (`?min=1`, ~20 KB); con `link`, al tocarla se abre la foto completa. Con ahorro de
+ * datos no se descarga nada hasta que se toca «Ver foto».
+ */
+export function photoThumb(id: string, alt: string, size: number, opts: { link?: boolean; label?: string } = {}): Html {
+  const src = `/api/files/${id}?min=1`;
+  if (dataSaver()) {
+    return html`<button class="photo-load" type="button" data-photo-src="${src}" data-photo-full="${opts.link ? `/api/files/${id}` : ''}" data-photo-alt="${alt}" aria-label="Ver ${alt.toLowerCase() || 'la foto'}">${icon('camera')}<span>Ver foto</span></button>`;
+  }
+  const img = html`<img src="${src}" alt="${alt}" width="${size}" height="${size}" loading="lazy" decoding="async" />`;
+  return opts.link ? html`<a href="/api/files/${id}" target="_blank" rel="noopener" ${opts.label ? raw(`aria-label="${opts.label.replace(/"/g, '&quot;')}"`) : ''}>${img}</a>` : img;
+}
+
+/** Miniaturas de una publicación; la foto completa solo se descarga al abrirla. */
 export function photoGallery(ids: string[], alt = 'Foto de la publicación'): Html {
   if (!ids.length) return html``;
-  return html`<div class="photos">${ids.map(
-    (id, i) =>
-      html`<a href="/api/files/${id}" target="_blank" rel="noopener"><img src="/api/files/${id}?min=1" alt="${alt} ${i + 1}" width="132" height="132" loading="lazy" decoding="async" /></a>`,
-  )}</div>`;
+  return html`<div class="photos">${ids.map((id, i) => photoThumb(id, `${alt} ${i + 1}`, 132, { link: true }))}</div>`;
 }
 
 export function shareRow(url: string, text: string): Html {

@@ -44,6 +44,7 @@ import {
   loadCatalog,
   loadInto,
   placeOf,
+  photoThumb,
   pubStatusTag,
   qtyText,
   skeletonRows,
@@ -233,7 +234,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
       if (!c.other_photos?.length || photosShown.has(other)) return '';
       photosShown.add(other);
       return html`<div class="photos cm-photos">${c.other_photos.slice(0, 4).map(
-        (f, i) => html`<a href="/api/files/${f}" target="_blank" rel="noopener" aria-label="Ver la foto ${i + 1} de ${c.other_title} en grande"><img src="/api/files/${f}?min=1" alt="" width="72" height="72" loading="lazy" decoding="async" /></a>`,
+        (f, i) => photoThumb(f, `Foto ${i + 1} de ${c.other_title}`, 72, { link: true, label: `Ver la foto ${i + 1} de ${c.other_title} en grande` }),
       )}</div>`;
     };
 
@@ -393,7 +394,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
                   ${missingPhoto ? html`<p class="hint">Obligatoria para donar productos: al menos una foto de lo que donas.</p>` : ''}
                   ${p.photos.length
                     ? html`<div class="photos">${p.photos.map(
-                        (f, i) => html`<figure><img src="/api/files/${f}?min=1" alt="Foto ${i + 1}" width="132" height="132" loading="lazy" decoding="async" />
+                        (f, i) => html`<figure>${photoThumb(f, `Foto ${i + 1}`, 132)}
                           <button class="photo-x" type="button" data-photo-del="${f}" aria-label="Quitar la foto ${i + 1}">${icon('x')}</button></figure>`,
                       )}</div>`
                     : ''}

@@ -1,6 +1,7 @@
 // Mensajes entre las partes (y consultas sobre una publicación). Se actualizan cada 15 s mientras la pantalla está visible.
 import { $, busy, fmtDateTime, html, listen, mount, timeAgo, toast } from '../dom';
 import { icon } from '../icons';
+import { pollEvery } from '../saver';
 import { api, ApiError, type ConversationRow, type Thread } from '../api';
 import { backLink, bindReport, emptyState, errorBox, loadInto, pageHead, reportButton, skeletonRows } from '../components';
 import { readForm } from '../forms';
@@ -140,7 +141,7 @@ export function hiloView({ root, params }: ViewContext) {
     clearInterval(timer);
     timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh();
-    }, 15_000);
+    }, pollEvery(15_000, 60_000));
   };
 
   void (async () => {

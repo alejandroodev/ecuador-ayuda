@@ -1,9 +1,9 @@
 // Inicio: qué es, acciones principales, lo urgente (o lo cercano), donaciones, resumen y organizaciones.
 import { provinceName } from '../../../src/shared/territory';
-import { $, busy, fmtNum, html, mount, on, toast } from '../dom';
+import { $, busy, fmtNum, html, mount, on, toast, whenVisible } from '../dom';
 import { icon } from '../icons';
 import { api, type Org, type Pub } from '../api';
-import { emptyState, loadInto, loadStats, orgKindLabel, pubRow, verificationTag } from '../components';
+import { emptyState, loadInto, loadStats, orgKindLabel, pubRow, skeletonRows, verificationTag } from '../components';
 import { state } from '../state';
 import { useGps } from '../location';
 import type { ViewContext } from '../router';
@@ -81,8 +81,14 @@ export function inicioView({ root }: ViewContext) {
   };
   loadUrgent();
 
+  // Lo que está más abajo se descarga cuando la persona llega ahí (con mala señal, lo primero carga antes).
+  const later: (() => void)[] = [];
+  const lazyLoad = (box: HTMLElement, rows: number, run: () => void) => {
+    mount(box, skeletonRows(rows));
+    later.push(whenVisible(box, run));
+  };
   const donBox = $('[data-don]', root)!;
-  loadInto(
+  lazyLoad(donBox, 3, () => loadInto(
     donBox,
     () => api.get<{ items: Pub[] }>('/donations?limit=4'),
     (r) =>
@@ -93,11 +99,11 @@ export function inicioView({ root }: ViewContext) {
           : emptyState('box', 'Aún no hay donaciones publicadas', '¿Tienes algo para dar?', html`<a class="btn btn-primary btn-sm" href="#/publicar/donacion">Publicar una donación</a>`),
       ),
     3,
-  );
+  ));
 
   const nowBox = $('[data-now]', root)!;
   const provBox = $('[data-prov]', root)!;
-  loadInto(
+  lazyLoad(nowBox, 5, () => loadInto(
     nowBox,
     () => loadStats(),
     (s) => {
@@ -117,9 +123,9 @@ export function inicioView({ root }: ViewContext) {
       );
     },
     5,
-  );
+  ));
   // Dónde falta más, por cantón: cada zona lleva a ayudar a varias necesidades de una vez.
-  loadInto(
+  lazyLoad(provBox, 3, () => loadInto(
     provBox,
     async () => {
       const m = await import('./zonas');
@@ -131,10 +137,10 @@ export function inicioView({ root }: ViewContext) {
         zones.length ? html`<ul class="rows">${zones.map(rows)}</ul>` : html`<p class="pad muted">Sin necesidades abiertas por ahora.</p>`,
       ),
     3,
-  );
+  ));
 
   const orgBox = $('[data-org]', root)!;
-  loadInto(
+  lazyLoad(orgBox, 3, () => loadInto(
     orgBox,
     () => api.get<{ items: Org[] }>('/organizations?limit=5'),
     (r) =>
@@ -154,7 +160,7 @@ export function inicioView({ root }: ViewContext) {
               <a class="btn btn-secondary btn-sm" href="#/organizaciones/nueva">Registrar una organización</a></div>`,
       ),
     3,
-  );
+  ));
 
   const offs = [
     on(root, 'click', '[data-near]', async (_e, btn) => {
@@ -173,5 +179,8 @@ export function inicioView({ root }: ViewContext) {
       if (code) location.hash = `/seguimiento/${encodeURIComponent(code)}`;
     }),
   ];
-  return () => offs.forEach((o) => o());
+  return () => {
+    offs.forEach((o) => o());
+    later.forEach((o) => o());
+  };
 }

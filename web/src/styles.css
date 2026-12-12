@@ -176,6 +176,18 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px var(--pad) 24px; outline
 .foot-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .foot-links a { min-height: 32px; display: inline-flex; align-items: center; }
 
+/* Ahorro de datos: interruptor en el pie y aviso cuando se activa solo. */
+.saver-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.saver-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
+.switch { position: relative; width: 40px; height: 24px; flex: none; border-radius: 999px; background: var(--line-strong); transition: background-color 0.15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 0.15s var(--ease); }
+.saver-toggle[aria-pressed="true"] .switch { background: var(--accent); }
+.saver-toggle[aria-pressed="true"] .switch::after { transform: translateX(16px); }
+.saver-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; background: var(--warn-soft); color: var(--warn-text); font-size: 14px; padding: 4px var(--pad); text-align: center; }
+.saver-note .btn-ghost { color: inherit; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
+.saver-notice { flex-wrap: wrap; align-items: center; }
+.saver-notice > span { flex: 1 1 220px; }
+
 /* ---------- Tipografía ---------- */
 .home-head { display: grid; gap: 6px; padding: 4px 0; }
 .home-head h1 { font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
@@ -572,8 +584,20 @@ details.more > summary .hint { color: var(--ink-3); }
 .photo-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .photos { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 600px) { .photos figure, .photos a { width: 132px; height: 132px; } }
+/* Con ahorro de datos, la foto es un botón «Ver foto» del mismo tamaño que la miniatura. */
+.photo-load {
+  width: 96px; height: 96px; flex: none; border-radius: 12px; border: 1px dashed var(--line-strong); background: var(--surface-2); color: var(--accent-text);
+  display: grid; place-items: center; align-content: center; gap: 4px; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 4px;
+}
+.photo-load svg, .photo-ph svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+@media (min-width: 600px) { .photos .photo-load { width: 132px; height: 132px; } }
+.cm-photos .photo-load { width: 72px; height: 72px; font-size: 11.5px; }
+.photos figure > .photo-load { width: 100%; height: 100%; }
+.photo-ph { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 4px; color: var(--accent-text); font-size: 12.5px; font-weight: 600; background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: 12px; }
+
 /* Evidencia: miniatura que se amplía al tocarla (solo entonces se descarga la foto completa). */
 .photo-open { all: unset; display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.photo-open { position: relative; }
 .photo-open:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 12px; }
 .photos figure.is-open { width: 100%; height: auto; }
 .photos figure.is-open .photo-open { cursor: zoom-out; }

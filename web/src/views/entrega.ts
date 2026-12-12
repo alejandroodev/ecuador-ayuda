@@ -40,6 +40,7 @@ import {
 } from '../components';
 import { choiceGroup, photoPicker, readForm, selectOptions, showFormError, uploadPicked } from '../forms';
 import { state } from '../state';
+import { dataSaver } from '../saver';
 import { navigate, type ViewContext } from '../router';
 
 /** Camino normal de una entrega (las incidencias y cancelaciones se muestran aparte). */
@@ -266,6 +267,7 @@ export function entregaView({ root, params }: ViewContext) {
         </form>
       </section>`;
     const received = d.status === 'recibida' || d.status === 'recibida_parcial';
+    const saving = dataSaver();
     let actionCard: Html | '' = '';
     if (incident) {
       const ev = [...d.events].reverse().find((e) => e.status === 'con_incidencia');
@@ -312,7 +314,7 @@ export function entregaView({ root, params }: ViewContext) {
             <section class="card" aria-labelledby="h-ev"><h2 class="sec-title" id="h-ev">Evidencias</h2>
               <div class="photos" data-ev-photos>${d.photos.map(
                 (f, i) =>
-                  html`<figure><button class="photo-open" type="button" data-ev-open="${f}" aria-expanded="false" aria-label="Ampliar la evidencia ${i + 1}"><img alt="Evidencia ${i + 1}" data-private="${f}" width="132" height="132" decoding="async" /></button></figure>`,
+                  html`<figure><button class="photo-open" type="button" data-ev-open="${f}" aria-expanded="false" aria-label="Ampliar la evidencia ${i + 1}"><img alt="Evidencia ${i + 1}" data-private="${f}" width="132" height="132" decoding="async" />${saving ? html`<span class="photo-ph">${icon('camera')}Ver foto</span>` : ''}</button></figure>`,
               )}</div>
               ${!d.photos.length ? html`<p class="muted small">Sin fotos todavía. Una foto de la entrega ayuda a dar confianza (evita caras y documentos).</p>` : ''}
               ${state.config.photos && v.can_update ? html`<div data-ev-picker></div><button class="btn btn-secondary btn-sm" type="button" data-ev-upload>${icon('camera')} Subir fotos elegidas</button>` : ''}
@@ -369,7 +371,8 @@ export function entregaView({ root, params }: ViewContext) {
 
     // Fotos privadas: se piden con la sesión o el enlace de gestión. Primero la miniatura;
     // la foto completa solo si se toca para ampliarla.
-    for (const img of $$<HTMLImageElement>('img[data-private]', root)) {
+    // Con ahorro de datos, nada se descarga hasta que se toca la foto.
+    for (const img of saving ? [] : $$<HTMLImageElement>('img[data-private]', root)) {
       void privateImageUrl(img.dataset.private!, true)
         .then((u) => {
           blobUrls.push(u);
@@ -380,6 +383,18 @@ export function entregaView({ root, params }: ViewContext) {
     const openEvidence = async (_e: Event, btn: HTMLElement) => {
       const fig = btn.closest('figure')!;
       const img = btn.querySelector('img')!;
+      // Primer toque con ahorro de datos: solo la miniatura.
+      if (!img.getAttribute('src')) {
+        try {
+          const u = await privateImageUrl(btn.dataset.evOpen!, true);
+          blobUrls.push(u);
+          img.src = u;
+          btn.querySelector('.photo-ph')?.remove();
+        } catch {
+          toast('No se pudo cargar la foto.', 'error');
+        }
+        return;
+      }
       const open = !fig.classList.contains('is-open');
       if (open && !btn.dataset.full) {
         try {

@@ -56,6 +56,27 @@ export function listen<E extends Event = Event>(el: EventTarget, type: string, h
   return () => el.removeEventListener(type, fn);
 }
 
+/**
+ * Ejecuta `fn` cuando `el` está por aparecer en pantalla (o enseguida si el navegador no sabe avisar).
+ * Lo que está más abajo del inicio no se descarga hasta que la persona baja hasta ahí.
+ */
+export function whenVisible(el: Element, fn: () => void, margin = '300px'): () => void {
+  if (!('IntersectionObserver' in window)) {
+    fn();
+    return () => {};
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      fn();
+    },
+    { rootMargin: margin },
+  );
+  io.observe(el);
+  return () => io.disconnect();
+}
+
 export function toast(message: string, kind: 'info' | 'error' = 'info', ms = 4200) {
   const box = document.getElementById('toasts');
   if (!box) return;

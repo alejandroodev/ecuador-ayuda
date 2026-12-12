@@ -1,9 +1,10 @@
 // Arranque: rutas, configuración, sesión, campana de avisos, cuenta, pie de página y modo sin conexión.
-import { html, mount, $ } from './dom';
+import { html, mount, on, $ } from './dom';
 import { icon } from './icons';
 import { api, type Me, type PublicConfig } from './api';
 import { isStaff, setConfig, setSession, setUnread, state, subscribe } from './state';
 import { links } from './links';
+import { dataSaver, pollEvery, saverPref, setSaver, slowNetwork, watchNetwork } from './saver';
 import { route, startRouter, type View } from './router';
 import { inicioView } from './views/inicio';
 import { necesidadesView, donacionesView } from './views/lista';
@@ -24,7 +25,13 @@ const zonas = () => import('./views/zonas');
 const cuenta = () => import('./views/cuenta');
 
 route('/', 'inicio', '', inicioView);
-route('/mapa', 'mapa', 'Mapa', lazy(() => import('./views/mapa'), (m) => m.mapaView));
+// Con ahorro de datos, el mapa (Leaflet y sus imágenes) no se descarga: se muestra una lista de lo cercano.
+// Si se pide ver un punto concreto o el mapa a propósito (?ver=mapa), se abre igual.
+route('/mapa', 'mapa', 'Mapa', async (ctx) => {
+  const wantsMap = ['ver', 'necesidad', 'donacion', 'centro'].some((k) => ctx.query.has(k));
+  if (dataSaver() && !wantsMap) return (await import('./views/cerca')).cercaView(ctx);
+  return (await import('./views/mapa')).mapaView(ctx);
+});
 route('/necesidades', 'necesidades', 'Necesidades', necesidadesView);
 route('/donaciones', 'donaciones', 'Donaciones', donacionesView);
 route('/necesidad/:id', 'necesidades', 'Necesidad', necesidadView);
@@ -86,8 +93,37 @@ function renderFooter() {
         <a href="#/estadisticas">Estadísticas</a>
         <a href="#/privacidad">Privacidad</a>
         ${isStaff() ? html`<a href="#/coordinacion">Coordinación</a>` : html`<a href="#/entrar?next=${encodeURIComponent('/coordinacion')}">Acceso del equipo</a>`}
-      </nav>`,
+      </nav>
+      <div class="saver-row">
+        <button class="saver-toggle" type="button" data-saver-toggle aria-pressed="${dataSaver()}"><span class="switch" aria-hidden="true"></span><span>Ahorro de datos</span></button>
+        <span class="small">${dataSaver()
+          ? saverPref() === 'auto'
+            ? 'Activado porque tu señal es lenta: lista en lugar del mapa y fotos solo al tocarlas.'
+            : 'Activado: lista en lugar del mapa y fotos solo al tocarlas.'
+          : 'Úsalo si tu señal es lenta o te quedan pocos datos.'}</span>
+      </div>`,
   );
+}
+
+/** Aviso, una vez por visita, de que el ahorro se activó solo porque la señal es lenta. */
+function renderSaverNote() {
+  let note = $('#saver-note');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'saver-note';
+    note.className = 'saver-note';
+    note.setAttribute('role', 'status');
+    $('#offline')!.after(note);
+  }
+  const show = saverPref() === 'auto' && slowNetwork() && !sessionStorage.getItem('ea.saver-note');
+  note.hidden = !show;
+  if (show)
+    mount(
+      note,
+      html`<span>Tu señal es lenta: activamos el ahorro de datos (lista en lugar del mapa, fotos al tocarlas).</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-saver-off>Desactivar</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-saver-ok>Entendido</button>`,
+    );
 }
 
 function watchConnection() {
@@ -115,6 +151,40 @@ renderAccount();
 renderBell();
 renderFooter();
 watchConnection();
+watchNetwork();
+renderSaverNote();
+window.addEventListener('ea:saver', () => {
+  renderFooter();
+  renderSaverNote();
+});
+on(document, 'click', '[data-saver-toggle]', () => setSaver(!dataSaver()));
+on(document, 'click', '[data-saver-off]', () => {
+  sessionStorage.setItem('ea.saver-note', '1');
+  setSaver(false);
+});
+on(document, 'click', '[data-saver-ok]', () => {
+  sessionStorage.setItem('ea.saver-note', '1');
+  renderSaverNote();
+});
+// Fotos con ahorro de datos: se descargan al tocar «Ver foto» (la miniatura; la grande, si se toca otra vez).
+on(document, 'click', '[data-photo-src]', (e, btn) => {
+  e.preventDefault();
+  const img = document.createElement('img');
+  img.src = btn.dataset.photoSrc!;
+  img.alt = btn.dataset.photoAlt ?? '';
+  img.decoding = 'async';
+  const full = btn.dataset.photoFull;
+  if (full) {
+    const a = document.createElement('a');
+    a.href = full;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.append(img);
+    btn.replaceWith(a);
+  } else {
+    btn.replaceWith(img);
+  }
+});
 subscribe('user', () => {
   renderAccount();
   renderBell();
@@ -132,7 +202,9 @@ window.addEventListener('ea:links', () => {
   renderBell();
 });
 document.addEventListener('visibilitychange', () => void pollUnread());
-setInterval(() => void pollUnread(), 60_000);
+// Cada minuto (cada 3 con ahorro de datos).
+const pollLoop = () => setTimeout(() => void pollUnread().finally(pollLoop), pollEvery(60_000, 180_000));
+pollLoop();
 
 api
   .get<PublicConfig>('/config')
