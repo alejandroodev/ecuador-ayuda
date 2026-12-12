@@ -3,7 +3,7 @@
 import { CATEGORIES, CATEGORY_LABELS, MAX_ITEMS, UNITS, UNIT_LABELS } from '../../src/shared/constants';
 import { PROVINCES, getProvince } from '../../src/shared/territory';
 import { html, mount, on, $, $$, toast, busy, isoToDate, localToIso, type Html } from './dom';
-import { icon } from './icons';
+import { icon, CATEGORY_ICON } from './icons';
 import { getGpsPosition } from './location';
 import { api, newSendKey, type Catalog } from './api';
 import { state, whenConfigLoaded } from './state';
@@ -140,29 +140,10 @@ export interface ItemDraft {
   expires_at?: string | null;
 }
 
-const OTHER = '__otro';
 /** Categorías en las que tiene sentido pedir la fecha de caducidad. */
 const PERISHABLE = ['alimentacion', 'salud'];
-
-function productSelect(cat: Catalog, selected: string | null | undefined): Html {
-  return html`<option value="">Elige un producto</option>
-    ${CATEGORIES.map((c) => {
-      const prods = cat.products.filter((p) => p.category === c);
-      if (!prods.length) return '';
-      return html`<optgroup label="${CATEGORY_LABELS[c]}">${prods.map(
-        (p) => html`<option value="${p.id}" data-unit="${p.default_unit}" data-cat="${p.category}" ${p.id === selected ? 'selected' : ''}>${p.name}</option>`,
-      )}</optgroup>`;
-    })}
-    <option value="${OTHER}" ${selected === OTHER ? 'selected' : ''}>Otro producto (escríbelo)…</option>`;
-}
-
-/** Categoría del producto elegido en una fila (del catálogo o la que se escribió a mano). */
-function rowCategory(li: Element): string {
-  const sel = li.querySelector<HTMLSelectElement>('select[name=product]');
-  if (!sel?.value) return '';
-  if (sel.value === OTHER) return li.querySelector<HTMLSelectElement>('select[name=category]')?.value ?? '';
-  return sel.selectedOptions[0]?.dataset.cat ?? '';
-}
+/** Lo que más se pide y se dona en una emergencia: se elige con un toque. El resto, buscando. */
+const POPULAR = ['agua-potable', 'kit-alimenticio', 'arroz', 'enlatados', 'leche', 'panales-bebe', 'kit-higiene', 'ropa-adulto', 'mantas', 'colchones'];
 
 const unitOptions = (selected?: string) =>
   selectOptions(
@@ -170,131 +151,239 @@ const unitOptions = (selected?: string) =>
     selected ?? 'unidades',
   );
 
-function itemRow(cat: Catalog, kind: 'need' | 'donation', n: number, it?: Partial<ItemDraft>): Html {
-  const other = it && !it.product_id && it.label;
-  const sel = other ? OTHER : (it?.product_id ?? '');
-  const category = other ? it?.category : cat.products.find((p) => p.id === it?.product_id)?.category;
-  return html`<li class="item-edit" data-item>
-    <div class="item-edit-head"><b>Producto ${n}</b>
-      <button class="btn btn-ghost btn-sm" type="button" data-item-remove aria-label="Quitar el producto ${n}">${icon('trash')} Quitar</button></div>
-    <div class="field"><label>Producto<select class="select" name="product" required>${productSelect(cat, sel)}</select></label></div>
-    <div class="two" data-other ${other ? '' : 'hidden'}>
-      <div class="field"><label>¿Qué producto?<input class="input" name="label" maxlength="80" value="${other ? (it?.label ?? '') : ''}" placeholder="Ej.: leche en polvo" /></label></div>
-      <div class="field"><label>Categoría<select class="select" name="category">${selectOptions(
-        CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] })),
-        it?.category ?? 'otros',
-      )}</select></label></div>
+/** Ícono del producto: el de su categoría, salvo el agua (una gota se reconoce antes que un plato). */
+const productIcon = (id: string | null | undefined, category: string) => icon(id === 'agua-potable' ? 'drop' : (CATEGORY_ICON[category] ?? 'box'));
+
+/** Para buscar sin importar tildes ni mayúsculas ("panales" encuentra "Pañales"). */
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function pickRow(cat: Catalog, kind: 'need' | 'donation', it: Partial<ItemDraft>): Html {
+  const product = it.product_id ? cat.products.find((p) => p.id === it.product_id) : null;
+  const category = product?.category ?? it.category ?? 'otros';
+  const name = product?.name ?? it.label ?? '';
+  const other = !product;
+  return html`<li class="pick-row" data-item data-product="${product?.id ?? ''}" data-name="${name}">
+    <div class="pick-row-head">
+      <span class="pick-name">${productIcon(product?.id, category)}<b>${other ? 'Otro producto' : name}</b></span>
+      <button class="pick-x" type="button" data-item-remove aria-label="Quitar ${name || 'este producto'}">${icon('x')}</button>
     </div>
-    <div class="qty-unit">
-      <div class="field"><label>Cantidad<input class="input num" name="qty" type="number" inputmode="numeric" min="1" max="1000000" step="1" required value="${it?.qty ?? ''}" /></label></div>
-      <div class="field"><label>Unidad<select class="select" name="unit">${unitOptions(it?.unit)}</select></label></div>
+    ${other
+      ? html`<div class="two">
+          <div class="field"><label>¿Qué producto?<input class="input" name="label" maxlength="80" value="${it.label ?? ''}" placeholder="Ej.: leche en polvo" required /></label></div>
+          <div class="field"><label>Categoría<select class="select" name="category">${selectOptions(
+            CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] })),
+            category,
+          )}</select></label></div>
+        </div>`
+      : ''}
+    <div class="pick-qty">
+      <button class="step-btn" type="button" data-step="-1" aria-label="Uno menos de ${name || 'este producto'}">${icon('minus')}</button>
+      <input class="input num" name="qty" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${it.qty ?? ''}" placeholder="0" aria-label="Cantidad de ${name || 'este producto'}" />
+      <button class="step-btn" type="button" data-step="1" aria-label="Uno más de ${name || 'este producto'}">${icon('plus')}</button>
+      <select class="select" name="unit" aria-label="Unidad de ${name || 'este producto'}">${unitOptions(it.unit ?? product?.default_unit)}</select>
     </div>
     ${kind === 'donation'
-      ? html`<div class="field" data-expiry ${category && PERISHABLE.includes(category) ? '' : 'hidden'}><label><span>Fecha de caducidad <span class="hint">(opcional)</span></span>
-          <input class="input" name="expires_at" type="date" value="${isoToDate(it?.expires_at)}" /></label></div>`
+      ? html`<div class="field" data-expiry ${PERISHABLE.includes(category) ? '' : 'hidden'}><label><span>Fecha de caducidad <span class="hint">(opcional)</span></span>
+          <input class="input" name="expires_at" type="date" value="${isoToDate(it.expires_at)}" /></label></div>`
       : ''}
   </li>`;
 }
 
 /**
- * Editor de productos: catálogo por categoría, o "otro" escrito a mano; cantidad y unidad.
+ * Editor de productos: los más comunes se agregan con un toque; el resto se busca por nombre, y si no
+ * está en el catálogo se escribe. Cada producto agregado tiene su cantidad (con − y +) y su unidad.
  * read() devuelve los productos o un mensaje de error.
  */
 export function itemsEditor(
   container: HTMLElement,
   cat: Catalog,
   kind: 'need' | 'donation',
-  initial: Partial<ItemDraft>[] = [{}],
+  initial: Partial<ItemDraft>[] = [],
   onChange?: () => void,
 ) {
+  const popular = POPULAR.map((id) => cat.products.find((p) => p.id === id)).filter((p): p is Catalog['products'][number] => Boolean(p));
+  const chip = (p: Catalog['products'][number]) =>
+    html`<button class="pick-chip" type="button" data-add="${p.id}" aria-pressed="false">${productIcon(p.id, p.category)}<span>${p.name}</span></button>`;
   mount(
     container,
-    html`<ol class="items-edit" data-items>${initial.map((it, i) => itemRow(cat, kind, i + 1, it))}</ol>
-      <button class="btn btn-secondary btn-sm" type="button" data-item-add>${icon('plus')} Agregar otro producto</button>`,
+    html`<ul class="pick-list" data-items aria-label="Productos elegidos"></ul>
+      <div class="pick-add">
+        <p class="label" data-pick-title>Toca lo que ${kind === 'need' ? 'hace falta' : 'vas a dar'}</p>
+        <div class="pick-grid" data-popular>${popular.map(chip)}</div>
+        <div class="field search-field pick-search">
+          ${icon('search')}
+          <input class="input" type="search" data-pick-search placeholder="Buscar otro producto…" aria-label="Buscar otro producto" autocomplete="off" />
+        </div>
+        <ul class="pick-results" data-results aria-live="polite"></ul>
+        <details class="more" data-all>
+          <summary>Ver todos los productos</summary>
+          ${CATEGORIES.map((c) => {
+            const prods = cat.products.filter((p) => p.category === c);
+            return prods.length ? html`<p class="pick-cat">${CATEGORY_LABELS[c]}</p><div class="pick-grid">${prods.map(chip)}</div>` : '';
+          })}
+          <button class="btn btn-ghost btn-sm" type="button" data-add-other>${icon('plus')} Otro producto (escríbelo)</button>
+        </details>
+      </div>`,
   );
   const list = $('[data-items]', container)!;
-  const renumber = () =>
-    $$('[data-item]', list).forEach((li, i) => {
-      $('.item-edit-head b', li)!.textContent = `Producto ${i + 1}`;
-      $('[data-item-remove]', li)!.setAttribute('aria-label', `Quitar el producto ${i + 1}`);
-      ($('[data-item-remove]', li) as HTMLButtonElement).hidden = $$('[data-item]', list).length === 1;
-    });
-  renumber();
-  const offs = [
-    on(container, 'click', '[data-item-add]', () => {
-      if ($$('[data-item]', list).length >= MAX_ITEMS) {
-        toast(`Máximo ${MAX_ITEMS} productos por publicación.`, 'error');
+  const search = $<HTMLInputElement>('[data-pick-search]', container)!;
+  const results = $('[data-results]', container)!;
+
+  const rows = () => $$('[data-item]', list);
+  const sync = () => {
+    const chosen = new Set(rows().map((li) => li.dataset.product).filter(Boolean));
+    for (const b of $$<HTMLButtonElement>('[data-add]', container)) b.setAttribute('aria-pressed', String(chosen.has(b.dataset.add)));
+    $('[data-pick-title]', container)!.textContent = rows().length
+      ? '¿Algo más? Toca para agregar'
+      : `Toca lo que ${kind === 'need' ? 'hace falta' : 'vas a dar'}`;
+  };
+
+  const add = (it: Partial<ItemDraft>, focus = true) => {
+    if (it.product_id) {
+      const existing = rows().find((li) => li.dataset.product === it.product_id);
+      if (existing) {
+        $<HTMLInputElement>('input[name=qty]', existing)?.focus();
         return;
       }
-      list.insertAdjacentHTML('beforeend', itemRow(cat, kind, $$('[data-item]', list).length + 1).__html);
-      renumber();
-      $<HTMLSelectElement>('[data-item]:last-child select[name=product]', list)?.focus();
-      onChange?.();
+    }
+    if (rows().length >= MAX_ITEMS) {
+      toast(`Máximo ${MAX_ITEMS} productos por publicación.`, 'error');
+      return;
+    }
+    list.insertAdjacentHTML('beforeend', pickRow(cat, kind, it).__html);
+    sync();
+    onChange?.();
+    if (focus) {
+      const li = rows().at(-1)!;
+      // El teclado numérico se abre en la cantidad (o en el nombre, si es un producto escrito a mano).
+      ($<HTMLInputElement>('input[name=label]', li) ?? $<HTMLInputElement>('input[name=qty]', li))?.focus();
+    }
+  };
+
+  const setItems = (items: Partial<ItemDraft>[]) => {
+    list.replaceChildren();
+    for (const it of items) if (it.product_id || it.label) add(it, false);
+    sync();
+    onChange?.();
+  };
+  setItems(initial);
+
+  /** Agrega varios (p. ej. los de una publicación anterior) sin borrar lo que ya se eligió. */
+  const addItems = (items: Partial<ItemDraft>[]) => {
+    for (const it of items) if (it.product_id || it.label) add(it, false);
+    sync();
+    onChange?.();
+  };
+
+  const drawResults = () => {
+    const q = fold(search.value.trim());
+    if (q.length < 2) {
+      mount(results, html``);
+      return;
+    }
+    const found = cat.products.filter((p) => fold(p.name).includes(q) || fold(CATEGORY_LABELS[p.category as keyof typeof CATEGORY_LABELS] ?? '').includes(q)).slice(0, 8);
+    mount(
+      results,
+      html`${found.map(
+        (p) => html`<li><button class="pick-result" type="button" data-add="${p.id}">${productIcon(p.id, p.category)}<span>${p.name}</span>${icon('plus', 'chev')}</button></li>`,
+      )}
+        <li><button class="pick-result other" type="button" data-add-label="${search.value.trim()}">${icon('edit')}<span>${found.length ? 'No es ninguno: agregar' : 'Agregar'} «${search.value.trim()}»</span>${icon('plus', 'chev')}</button></li>`,
+    );
+    sync();
+  };
+
+  const offs = [
+    on(container, 'click', '[data-add]', (_e, btn) => {
+      const p = cat.products.find((x) => x.id === btn.dataset.add);
+      if (!p) return;
+      add({ product_id: p.id, unit: p.default_unit });
+      if (btn.classList.contains('pick-result')) {
+        search.value = '';
+        drawResults();
+      }
     }),
+    on(container, 'click', '[data-add-label]', (_e, btn) => {
+      add({ product_id: null, label: btn.dataset.addLabel, category: 'otros', unit: 'unidades' });
+      search.value = '';
+      drawResults();
+    }),
+    on(container, 'click', '[data-add-other]', () => add({ product_id: null, label: '', category: 'otros', unit: 'unidades' })),
     on(container, 'click', '[data-item-remove]', (_e, btn) => {
       btn.closest('[data-item]')?.remove();
-      renumber();
+      sync();
       onChange?.();
     }),
-    on(container, 'change', 'select[name=product]', (_e, sel) => {
-      const s = sel as HTMLSelectElement;
-      const li = s.closest('[data-item]')!;
-      const isOther = s.value === OTHER;
-      ($('[data-other]', li) as HTMLElement).hidden = !isOther;
-      ($<HTMLInputElement>('input[name=label]', li)!).required = isOther;
-      const unit = s.selectedOptions[0]?.dataset.unit;
-      if (unit) $<HTMLSelectElement>('select[name=unit]', li)!.value = unit;
+    on(container, 'click', '[data-step]', (_e, btn) => {
+      const input = $<HTMLInputElement>('input[name=qty]', btn.closest('[data-item]')!)!;
+      const n = Math.max(1, Math.min(1_000_000, (Math.floor(Number(input.value)) || 0) + Number(btn.dataset.step)));
+      input.value = String(n);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }),
+    on(container, 'input', '[data-pick-search]', drawResults),
+    // Enter en el buscador agrega el primer resultado (y no envía el formulario).
+    on<KeyboardEvent>(container, 'keydown', '[data-pick-search]', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      $<HTMLButtonElement>('[data-results] button', container)?.click();
     }),
     // La caducidad solo se pide para alimentos y medicinas; la unidad decide si hace falta foto.
     on(container, 'change', 'select', (_e, sel) => {
       const li = sel.closest('[data-item]');
       const expiry = li ? $('[data-expiry]', li) : null;
-      if (li && expiry) expiry.hidden = !PERISHABLE.includes(rowCategory(li));
+      const catSel = li ? $<HTMLSelectElement>('select[name=category]', li) : null;
+      if (li && expiry && catSel) expiry.hidden = !PERISHABLE.includes(catSel.value);
       onChange?.();
     }),
   ];
 
+  const rowName = (li: HTMLElement) => li.dataset.name || $<HTMLInputElement>('input[name=label]', li)?.value.trim() || 'el producto';
+
   function read(): ItemDraft[] | string {
-    const rows = $$('[data-item]', list);
     const out: ItemDraft[] = [];
-    for (const [i, li] of rows.entries()) {
-      const product = $<HTMLSelectElement>('select[name=product]', li)!.value;
+    for (const li of rows()) {
       const qty = Number($<HTMLInputElement>('input[name=qty]', li)!.value);
       const unit = $<HTMLSelectElement>('select[name=unit]', li)!.value;
-      if (!product) return `Elige el producto ${i + 1}.`;
-      if (!Number.isInteger(qty) || qty < 1) return `Escribe la cantidad del producto ${i + 1} (número entero, mínimo 1).`;
       const expiryField = $('[data-expiry]', li);
       const expires = expiryField && !expiryField.hidden ? ($<HTMLInputElement>('input[name=expires_at]', li)?.value ?? '') : '';
       const base = { unit, qty, expires_at: expires ? localToIso(expires) : null };
-      if (product === OTHER) {
+      const product = li.dataset.product;
+      if (!product) {
         const label = $<HTMLInputElement>('input[name=label]', li)!.value.trim();
-        if (label.length < 2) return `Escribe qué es el producto ${i + 1}.`;
+        if (label.length < 2) return 'Escribe qué es el producto que agregaste a mano.';
+        if (!Number.isInteger(qty) || qty < 1) return `Escribe cuánto de «${label}» (número entero, mínimo 1).`;
         out.push({ ...base, product_id: null, label, category: $<HTMLSelectElement>('select[name=category]', li)!.value });
       } else {
+        if (!Number.isInteger(qty) || qty < 1) return `Escribe cuánto de «${rowName(li)}» (número entero, mínimo 1).`;
         out.push({ ...base, product_id: product });
       }
     }
-    if (!out.length) return 'Agrega al menos un producto.';
+    if (!out.length) return kind === 'need' ? 'Elige al menos un producto que haga falta.' : 'Elige al menos un producto para donar.';
     return out;
   }
 
   /** Las filas tal como están, aunque estén incompletas (para guardar el borrador). */
   function snapshot(): Partial<ItemDraft>[] {
-    return $$('[data-item]', list).map((li) => {
-      const product = $<HTMLSelectElement>('select[name=product]', li)!.value;
+    return rows().map((li) => {
       const qty = Number($<HTMLInputElement>('input[name=qty]', li)!.value) || undefined;
       const unit = $<HTMLSelectElement>('select[name=unit]', li)!.value;
       const expiryField = $('[data-expiry]', li);
       const expires = expiryField && !expiryField.hidden ? ($<HTMLInputElement>('input[name=expires_at]', li)?.value ?? '') : '';
       const base = { unit, qty, expires_at: expires ? localToIso(expires) : null };
-      if (product === OTHER) {
+      const product = li.dataset.product;
+      if (!product) {
         return { ...base, product_id: null, label: $<HTMLInputElement>('input[name=label]', li)!.value, category: $<HTMLSelectElement>('select[name=category]', li)!.value };
       }
-      return { ...base, product_id: product || null };
+      return { ...base, product_id: product };
     });
   }
 
-  return { read, snapshot, destroy: () => offs.forEach((o) => o()) };
+  /** Lleva el foco al primer producto sin cantidad (o al buscador si no hay ninguno). */
+  function focusProblem() {
+    const li = rows().find((r) => !(Number($<HTMLInputElement>('input[name=qty]', r)!.value) >= 1));
+    ($<HTMLInputElement>('input[name=qty]', li ?? container) ?? search).focus();
+  }
+
+  return { read, snapshot, setItems, addItems, focusProblem, destroy: () => offs.forEach((o) => o()) };
 }
 
 // ---------- Fotos ----------

@@ -12,9 +12,9 @@ import {
   needsPhoto,
 } from '../../../src/shared/constants';
 import { getProvince, placeLabel } from '../../../src/shared/territory';
-import { $, $$, busy, fmtNum, html, isoToDate, listen, localToIso, mount, on, type Html } from '../dom';
+import { $, $$, busy, fmtNum, html, isoToDate, listen, localToIso, mount, on, toast, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, sendKey, type Point } from '../api';
+import { api, ApiError, sendKey, type MyPub, type Point } from '../api';
 import {
   beneficiaryLabel,
   bindCopy,
@@ -51,7 +51,7 @@ import {
   type ItemDraft,
   type PreparedPhoto,
 } from '../forms';
-import { manageUrl, saveLink, type PubKind } from '../links';
+import { links, manageUrl, saveLink, type PubKind } from '../links';
 import { knowsPlaceAndContact, rememberData, rememberOff, savedData } from '../remember';
 import { clearDraft, debounce, draftNotice, loadDraft, readFields, saveDraft, writeFields } from '../drafts';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
@@ -123,7 +123,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
     {
       key: 'items',
       title: isNeed ? '¿Qué hace falta?' : '¿Qué vas a donar?',
-      body: html`<p class="muted">${isNeed ? 'Agrega cada producto con la cantidad que falta.' : 'Agrega cada producto con la cantidad que puedes dar.'}</p>
+      body: html`<div data-repeat></div>
         <div data-items-editor></div>
         ${photos
           ? html`<fieldset class="stack-tight">
@@ -191,7 +191,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
     {
       key: 'review',
       title: 'Revisa y publica',
-      body: html`${express
+      body: html`${express && !draft
           ? html`<p class="notice">${icon('check')}<span>Completamos el lugar y el contacto con los de tu última publicación. Cambia lo que haga falta.</span></p>`
           : ''}
         <div class="field"><label for="p-title">Título</label>
@@ -262,7 +262,9 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
   const photoRequired = () => {
     if (isNeed || !picker) return false;
     // Por la unidad de cada fila, aunque falte elegir el producto: "unidades" o "kg" son bienes.
-    return needsPhoto($$<HTMLSelectElement>('[data-items-editor] select[name=unit]', form).map((s) => ({ unit: s.value })));
+    const units = $$<HTMLSelectElement>('[data-items-editor] select[name=unit]', form).map((s) => ({ unit: s.value }));
+    // Sin productos todavía, se asume que son bienes (lo más común).
+    return !units.length || needsPhoto(units);
   };
   const refreshPhotoIntro = () => {
     const intro = $('[data-photo-intro]', form);
@@ -275,6 +277,37 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
   };
   const editor = itemsEditor($('[data-items-editor]', root)!, catalog, kind, draft?.items?.length ? draft.items : [{}], refreshPhotoIntro);
   refreshPhotoIntro();
+
+  // Repetir: los productos de una publicación anterior de este teléfono o cuenta, con sus cantidades.
+  let previous: MyPub[] = [];
+  const loadRepeat = async () => {
+    if (!state.user && !links().some((l) => l.kind === kind)) return;
+    try {
+      const my = await api.get<{ needs: MyPub[]; donations: MyPub[] }>('/my');
+      // Los aportes hechos con "Quiero ayudar" son para una necesidad concreta: no se repiten aquí.
+      previous = (isNeed ? my.needs : my.donations)
+        .filter((p) => p.items.length && !p.title.startsWith('Aporte para:'))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 3);
+    } catch {
+      return; // sin señal: se publica igual, sin esta ayuda
+    }
+    const box = $('[data-repeat]', form);
+    if (!box || !previous.length) return;
+    mount(
+      box,
+      html`<div class="repeat">
+        <p class="label">¿Lo mismo que la vez pasada?</p>
+        <ul class="repeat-list">${previous.map(
+          (p) => html`<li><button class="repeat-btn" type="button" data-repeat-id="${p.id}">
+            ${icon('refresh')}<span class="repeat-main"><b>${p.title}</b>
+              <span>${p.items.slice(0, 3).map((it) => `${it.label} · ${qtyText((isNeed ? it.qty_requested : it.qty_available) ?? 0, it.unit)}`).join(', ')}${p.items.length > 3 ? ` y ${p.items.length - 3} más` : ''}</span></span>
+          </button></li>`,
+        )}</ul>
+      </div>`,
+    );
+  };
+  void loadRepeat();
   const locOff = locationField($('[data-loc-field]', root)!, {
     label: 'Ubicación en el mapa',
     hint: 'Opcional. En público solo se muestra la zona aproximada (~1 km).',
@@ -390,6 +423,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
       const r = editor.read();
       if (typeof r === 'string') {
         showFormError(form, r);
+        editor.focusProblem();
         return false;
       }
       const problem = photoProblem();
@@ -441,6 +475,26 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
 
   const offs = [
     bindPlace(root),
+    on(form, 'click', '[data-repeat-id]', (_e, btn) => {
+      const p = previous.find((x) => x.id === btn.dataset.repeatId);
+      if (!p) return;
+      editor.addItems(
+        p.items.map((it) => ({
+          product_id: it.product_id,
+          label: it.label,
+          category: it.category,
+          unit: it.unit,
+          qty: (isNeed ? it.qty_requested : it.qty_available) ?? undefined,
+        })),
+      );
+      const title = $<HTMLInputElement>('input[name=title]', form)!;
+      if (!title.value || title.value === autoTitle) title.value = autoTitle = '';
+      refreshPhotoIntro();
+      draftStarted = true;
+      saveNow();
+      toast(`Agregamos los productos de «${p.title}». Revisa las cantidades${isNeed ? '' : ' y agrega la foto'}.`);
+      $('[data-items-editor]', form)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }),
     on(form, 'click', '[data-next]', () => {
       if (validStep(current)) show(nextOf(current));
     }),
