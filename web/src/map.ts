@@ -69,6 +69,20 @@ export function transitMarker(lat: number, lng: number) {
   });
 }
 
+/** Ya se entregó ayuda aquí: rombo con una caja. */
+export function givenMarker(lat: number, lng: number, approx: boolean, title: string) {
+  return L.marker([lat, lng], {
+    title,
+    icon: L.divIcon({
+      className: '',
+      html: `<div class="mk mk-given${approx ? ' mk-approx' : ''}">${icon('box').__html}</div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+      popupAnchor: [0, -12],
+    }),
+  });
+}
+
 /** Centro de acopio, albergue, reparto o salud: pin con su ícono. */
 export function pointMarker(type: string, lat: number, lng: number, title: string) {
   return L.marker([lat, lng], {

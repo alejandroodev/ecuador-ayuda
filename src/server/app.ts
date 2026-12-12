@@ -20,6 +20,7 @@ import { reportRoutes, verificationRoutes } from './routes/moderation.js';
 import { orgRoutes } from './routes/organizations.js';
 import { pointRoutes, volunteerRoutes } from './routes/community.js';
 import { inventoryRoutes } from './routes/inventory.js';
+import { markRoutes } from './routes/marks.js';
 import { conversationRoutes, notificationRoutes } from './routes/messages.js';
 import { adminRoutes, catalogRoutes, mapRoutes, myRoutes, statsRoutes, zoneRoutes } from './routes/platform.js';
 
@@ -79,6 +80,7 @@ export function createApp(resolve: DepsResolver) {
   api.route('/donations', donationRoutes);
   api.route('/commitments', commitmentRoutes);
   api.route('/deliveries', deliveryRoutes);
+  api.route('/marks', markRoutes);
   api.route('/track', trackRoutes);
   api.route('/files', fileRoutes);
   api.route('/verifications', verificationRoutes);

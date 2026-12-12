@@ -39,7 +39,7 @@ export function sniffImage(b: Uint8Array): { type: string; ext: string } | null 
   return null;
 }
 
-type EntityType = 'need' | 'donation' | 'delivery';
+type EntityType = 'need' | 'donation' | 'delivery' | 'mark';
 
 interface Access {
   canUpload: boolean;
@@ -54,6 +54,14 @@ async function accessFor(c: AppContext, a: Actor, type: EntityType, id: string):
     if (!row) fail(404, 'No encontramos la publicación.');
     const own = ownsPub(a, row);
     const pub = isPublic(row!);
+    return { canUpload: own, canView: pub || own || a.isStaff, isPublic: pub };
+  }
+  if (type === 'mark') {
+    // Las fotos de una marca de entrega son públicas mientras la marca siga en el mapa.
+    const m = await db.get<Row>('SELECT * FROM aid_marks WHERE id = ?', [id]);
+    if (!m) fail(404, 'No encontramos la marca.');
+    const own = ownsPub(a, m);
+    const pub = Number(m!.hidden) === 0;
     return { canUpload: own, canView: pub || own || a.isStaff, isPublic: pub };
   }
   const d = await db.get<Row>('SELECT * FROM deliveries WHERE id = ?', [id]);
@@ -73,7 +81,7 @@ fileRoutes.post('/', async (c) => {
   await rateLimit(c, 'fotos', 40, 3600);
   const type = c.req.query('entity_type') as EntityType;
   const entityId = c.req.query('entity_id') ?? '';
-  if (!['need', 'donation', 'delivery'].includes(type) || !entityId) fail(400, 'Indica a qué publicación o entrega pertenece la foto.');
+  if (!['need', 'donation', 'delivery', 'mark'].includes(type) || !entityId) fail(400, 'Indica a qué publicación o entrega pertenece la foto.');
   const actor = await getActor(c);
   const access = await accessFor(c, actor, type, entityId);
   if (!access.canUpload) fail(403, 'No puedes agregar fotos aquí.');

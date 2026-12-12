@@ -866,6 +866,74 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
       expect(stats.by_unit.find((u: Json) => u.unit === 'kg').distributed).toBeGreaterThanOrEqual(10);
     });
 
+    it('marcar dónde se entregó: con o sin cuenta, zona aproximada, mapa, zona, fotos, denuncia y quitar', async () => {
+      const today = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+      const day = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+      const mark = { province_code: '09', canton_code: '0910', locality: 'Recinto La Esperanza', lat: -2.134567, lng: -79.587654, categories: ['alimentacion', 'higiene'], people_count: 40, people_unit: 'familias', delivered_on: today, by_label: 'Vecinos del recinto', note: 'Kits y agua en la casa comunal' };
+      // Validación: qué, dónde y cuándo.
+      expect((await call('POST', '/api/marks', { ...mark, categories: [] })).status).toBe(400);
+      expect((await call('POST', '/api/marks', { ...mark, lat: undefined, lng: undefined })).status).toBe(400);
+      expect((await call('POST', '/api/marks', { ...mark, canton_code: '0101' })).status).toBe(400);
+      expect((await call('POST', '/api/marks', { ...mark, delivered_on: day(3) })).status).toBe(400);
+      expect((await call('POST', '/api/marks', { ...mark, delivered_on: day(-61) })).status).toBe(400);
+
+      // Sin cuenta: devuelve un enlace para quitarla después.
+      const M = await expectCall(201, 'POST', '/api/marks', mark);
+      expect(M.manage_token).toBeTruthy();
+      const pub = await expectCall(200, 'GET', `/api/marks/${M.id}`);
+      expect(pub).toMatchObject({ lat: -2.13, lng: -79.59, approx: false, categories: ['alimentacion', 'higiene'], people_count: 40, by_label: 'Vecinos del recinto', can_manage: false });
+      expect(JSON.stringify(pub)).not.toContain('134567');
+      expect((await expectCall(200, 'GET', `/api/marks/${M.id}`, undefined, { tokens: [M.manage_token] })).can_manage).toBe(true);
+      // Con cuenta: sin enlace, la gestiona la cuenta.
+      const M2 = await expectCall(201, 'POST', '/api/marks', { ...mark, categories: ['vestimenta'], delivered_on: day(-1), by_label: '' }, { as: 'donante' });
+      expect(M2.manage_token).toBeNull();
+      expect((await expectCall(200, 'GET', `/api/marks/${M2.id}`, undefined, { as: 'donante' })).can_manage).toBe(true);
+
+      // Una entrega confirmada en la plataforma aparece sola, en la zona de la necesidad.
+      const D = (await expectCall(201, 'POST', '/api/donations', donationBody({ title: 'Agua para el recinto', items: [{ product_id: 'agua-potable', unit: 'litros', qty: 40 }] }), { as: 'donante' })).id;
+      const N = await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Agua para el recinto', canton_code: '0910', items: [{ product_id: 'agua-potable', unit: 'litros', qty: 40 }] }));
+      const ni = (await expectCall(200, 'GET', `/api/needs/${N.id}`)).items[0].id;
+      await expectCall(201, 'POST', '/api/commitments/offer-from', { from_donation_id: D, offers: [{ need_id: N.id, lines: [{ need_item_id: ni, qty: 40 }] }] }, { as: 'donante' });
+      const cm = (await expectCall(200, 'GET', `/api/needs/${N.id}/manage`, undefined, { tokens: [N.manage_token] })).commitments[0];
+      await expectCall(200, 'POST', `/api/commitments/${cm.id}/accept`, { qty: 40 }, { tokens: [N.manage_token] });
+      const del = await expectCall(201, 'POST', '/api/deliveries', { need_id: N.id, donation_id: D, transport_mode: 'donante', lines: [{ commitment_id: cm.id, qty: 40 }] }, { as: 'donante' });
+      const zoneBefore = await expectCall(200, 'GET', '/api/marks?province=09&canton=0910');
+      expect(zoneBefore.items.some((g: Json) => g.source === 'entrega')).toBe(false);
+      const line = (await expectCall(200, 'GET', `/api/deliveries/${del.id}`, undefined, { tokens: [N.manage_token] })).lines[0];
+      await expectCall(200, 'POST', `/api/deliveries/${del.id}/receive`, { lines: [{ line_id: line.id, qty: 40 }] }, { tokens: [N.manage_token] });
+      const zone = await expectCall(200, 'GET', '/api/marks?province=09&canton=0910');
+      expect(zone.items.map((g: Json) => g.source).sort()).toEqual(['entrega', 'marca', 'marca']);
+      const fromDelivery = zone.items.find((g: Json) => g.source === 'entrega');
+      expect(fromDelivery).toMatchObject({ need_id: N.id, categories: ['alimentacion'], delivered_on: today });
+      expect(JSON.stringify(zone)).not.toContain(NEED_PHONE);
+      // En el mapa, como capa propia y con el filtro de categoría.
+      const map = await expectCall(200, 'GET', '/api/map?layers=given&canton=0910');
+      expect(map.given.length).toBe(3);
+      expect((await expectCall(200, 'GET', '/api/map?layers=given&canton=0910&category=vestimenta')).given.map((g: Json) => g.id)).toEqual([M2.id]);
+      expect((await expectCall(200, 'GET', '/api/map?layers=needs')).given).toEqual([]);
+
+      // Fotos: las sube quien dejó la marca y son públicas.
+      const raw = { type: 'image/jpeg', data: JPEG };
+      expect((await call('POST', `/api/files?entity_type=mark&entity_id=${M.id}`, undefined, { raw })).status).toBe(403);
+      const photo = (await expectCall(201, 'POST', `/api/files?entity_type=mark&entity_id=${M.id}`, undefined, { raw, tokens: [M.manage_token] })).id;
+      expect((await expectCall(200, 'GET', `/api/marks/${M.id}`)).photos).toEqual([photo]);
+      expect((await call('GET', `/api/files/${photo}`)).status).toBe(200);
+
+      // Denuncia: coordinación la oculta y deja de verse.
+      await expectCall(201, 'POST', '/api/reports', { entity_type: 'mark', entity_id: M2.id, reason: 'datos_falsos' });
+      const rep = (await expectCall(200, 'GET', '/api/reports', undefined, { as: 'verif' })).items.find((r: Json) => r.entity_id === M2.id);
+      expect(rep.entity_title).toBe('Recinto La Esperanza');
+      await expectCall(200, 'PATCH', `/api/reports/${rep.id}`, { status: 'resuelta', hide: true }, { as: 'verif' });
+      expect((await call('GET', `/api/marks/${M2.id}`)).status).toBe(404);
+
+      // Quitar del mapa: solo quien la dejó.
+      expect((await call('DELETE', `/api/marks/${M.id}`, undefined, { as: 'otro' })).status).toBe(403);
+      await expectCall(200, 'DELETE', `/api/marks/${M.id}`, undefined, { tokens: [M.manage_token] });
+      expect((await call('GET', `/api/marks/${M.id}`)).status).toBe(404);
+      expect((await call('GET', `/api/files/${photo}`)).status).toBe(403);
+      expect((await expectCall(200, 'GET', '/api/marks?province=09&canton=0910')).items.map((g: Json) => g.source)).toEqual(['entrega']);
+    });
+
     it('eliminar la cuenta anonimiza los datos personales (LOPDP)', async () => {
       await register('temporal', 'Tomás Temporal', 'temporal@ejemplo.test');
       const nt = (await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Necesidad temporal', contact_name: 'Tomás Temporal', contact_phone: '0955555555' }), { as: 'temporal' })).id;

@@ -19,7 +19,7 @@ export function inicioView({ root }: ViewContext) {
         <a class="action primary" href="#/publicar/necesidad">${icon('hand')}<div><b>Necesito ayuda</b><span>Publica lo que falta</span></div></a>
         <a class="action" href="#/necesidades">${icon('heart')}<div><b>Quiero donar</b><span>Elige una necesidad y ofrece</span></div></a>
         <a class="action" href="#/publicar/donacion">${icon('box')}<div><b>Tengo para donar</b><span>Publícalo y que te lo pidan</span></div></a>
-        <a class="action" href="#/mapa">${icon('map')}<div><b>Mapa</b><span>Necesidades y centros</span></div></a>
+        <a class="action" href="#/marcar">${icon('pin')}<div><b>Ya entregué ayuda</b><span>Márcalo en el mapa</span></div></a>
       </nav>
       <div class="cols">
         <div class="stack">

@@ -580,6 +580,45 @@ export interface MapData {
   donations: MapDonation[];
   points: Point[];
   deliveries: { need_id: string; status: string; lat: number; lng: number; approx: boolean }[];
+  given?: Given[];
+}
+
+/** Dónde ya se entregó ayuda: una marca hecha a mano o una entrega confirmada por quien la recibió. */
+export interface Given {
+  id: string;
+  source: 'marca' | 'entrega';
+  lat: number;
+  lng: number;
+  approx: boolean;
+  province_code: string;
+  canton_code: string;
+  locality: string;
+  categories: string[];
+  people_count: number | null;
+  people_unit: string;
+  delivered_on: string;
+  by_label: string;
+  need_id: string | null;
+}
+
+export interface AidMark {
+  id: string;
+  lat: number;
+  lng: number;
+  approx: boolean;
+  province_code: string;
+  canton_code: string;
+  locality: string;
+  categories: string[];
+  people_count: number | null;
+  people_unit: string;
+  delivered_on: string;
+  note: string;
+  by_label: string;
+  hidden: boolean;
+  photos: string[];
+  created_at: string;
+  can_manage: boolean;
 }
 
 export interface Notification {

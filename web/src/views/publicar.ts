@@ -67,12 +67,18 @@ export function publicarView({ root }: ViewContext) {
         <a class="action" href="#/publicar/donacion">${icon('box')}<div><b>Tengo para donar</b><span>Productos, transporte o espacio que puedes dar</span></div></a>
       </nav>
       <section class="card flush">
-        <a class="row-link" href="#/necesidades">
+        <ul class="rows"><li><a class="row-link" href="#/necesidades">
           <span class="ico">${icon('heart')}</span>
           <span class="row-main"><span class="row-title">Ayudar a una necesidad que ya viste</span>
             <span class="row-sub">Búscala en Necesidades y toca «Quiero ayudar». No hace falta publicar antes.</span></span>
           ${icon('chevron', 'chev')}
-        </a>
+        </a></li>
+        <li><a class="row-link" href="#/marcar">
+          <span class="ico">${icon('pin')}</span>
+          <span class="row-main"><span class="row-title">Marcar una entrega que ya hiciste</span>
+            <span class="row-sub">Aunque no la hayas coordinado aquí. Así otros llevan lo suyo a donde todavía falta.</span></span>
+          ${icon('chevron', 'chev')}
+        </a></li></ul>
       </section>
       <section class="card" aria-labelledby="h-how">
         <h2 class="sec-title" id="h-how">Cómo funciona</h2>

@@ -37,7 +37,7 @@ Una sola página para pedir, ofrecer, coordinar y comprobar. Se puede publicar s
 
 ## Capabilities and Constraints
 
-- **Público, sin cuenta**: ver mapa, necesidades, donaciones, organizaciones, centros y estadísticas; publicar necesidades y donaciones; ofrecer ayuda; seguir una entrega por su código (ENT-XXXXXX).
+- **Público, sin cuenta**: ver mapa, necesidades, donaciones, organizaciones, centros y estadísticas; publicar necesidades y donaciones; ofrecer ayuda; seguir una entrega por su código (ENT-XXXXXX); marcar dónde ya se entregó ayuda (aunque no se haya coordinado aquí), para que otros lleven lo suyo a donde todavía falta.
 - **Con enlace de gestión o cuenta**: aceptar o rechazar ofrecimientos, programar entregas, confirmar lo recibido (también en parte), mensajes, avisos y confirmar que la publicación sigue vigente.
 - **Cuenta**: historial, organizaciones y su equipo, perfil de voluntariado y traslados.
 - **Verificación**: revisa publicaciones, organizaciones y cuentas; nadie verifica lo suyo; todo queda registrado. **Administración**: además cuentas, catálogo e historial.

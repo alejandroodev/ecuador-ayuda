@@ -1,6 +1,7 @@
 // Qué se publica y qué no (LOPDP). La vista pública NUNCA incluye nombres de personas,
 // teléfonos, direcciones exactas ni coordenadas exactas: solo la zona aproximada (~1 km).
 import { roundCoord } from '../shared/geo.js';
+import { getProvince } from '../shared/territory.js';
 import { STALE_DAYS } from '../shared/constants.js';
 import type { Row } from './db/types.js';
 import { daysSince, type PubKind } from './domain.js';
@@ -166,4 +167,24 @@ export function publicOrg(r: Row) {
     verification_status: r.verification_status,
     created_at: r.created_at,
   };
+}
+
+// Ubicación aproximada (~1 km). Si una publicación no tiene coordenadas se dibuja cerca de la
+// capital de su provincia, con un desplazamiento fijo, y se marca como aproximada.
+function jitter(id: string): [number, number] {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  const a = ((h >>> 0) % 1000) / 1000;
+  const b = (((h >>> 10) >>> 0) % 1000) / 1000;
+  return [(a - 0.5) * 0.12, (b - 0.5) * 0.12];
+}
+
+export function placeOf(r: Row): { lat: number; lng: number; approx: boolean } | null {
+  const lat = roundCoord(r.lat as number | null);
+  const lng = roundCoord(r.lng as number | null);
+  if (lat !== null && lng !== null) return { lat, lng, approx: false };
+  const p = getProvince(String(r.province_code ?? ''));
+  if (!p) return null;
+  const [dy, dx] = jitter(String(r.id));
+  return { lat: Math.round((p.lat + dy) * 1000) / 1000, lng: Math.round((p.lng + dx) * 1000) / 1000, approx: true };
 }

@@ -209,7 +209,7 @@ export const REPORT_REASON_LABELS: Labels<ReportReason> = {
   inapropiado: 'Contenido inapropiado',
   otro: 'Otro motivo',
 };
-export const REPORTABLE = ['need', 'donation', 'organization', 'point', 'message', 'user'] as const;
+export const REPORTABLE = ['need', 'donation', 'organization', 'point', 'message', 'user', 'mark'] as const;
 export type ReportableType = (typeof REPORTABLE)[number];
 export const REPORT_STATUSES = ['abierta', 'resuelta', 'descartada'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];

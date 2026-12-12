@@ -555,7 +555,7 @@ export function photoPicker(container: HTMLElement, max: number, label = 'Agrega
  */
 const photoKeys = new WeakMap<Blob, string>();
 
-export async function uploadPhotos(entity: 'need' | 'donation' | 'delivery', id: string, photos: PreparedPhoto[]): Promise<PreparedPhoto[]> {
+export async function uploadPhotos(entity: 'need' | 'donation' | 'delivery' | 'mark', id: string, photos: PreparedPhoto[]): Promise<PreparedPhoto[]> {
   const failed: PreparedPhoto[] = [];
   let lastError = '';
   for (const p of photos) {
@@ -582,7 +582,7 @@ export type PhotoPicker = ReturnType<typeof photoPicker>;
  * Sube lo elegido en un selector y deja en él solo lo que falló, para reintentar con el mismo botón
  * sin duplicar lo que ya subió. Devuelve true si no quedó nada por subir.
  */
-export async function uploadPicked(picker: PhotoPicker, entity: 'need' | 'donation' | 'delivery', id: string, btn: HTMLButtonElement | null): Promise<boolean> {
+export async function uploadPicked(picker: PhotoPicker, entity: 'need' | 'donation' | 'delivery' | 'mark', id: string, btn: HTMLButtonElement | null): Promise<boolean> {
   const photos = picker.blobs();
   if (!photos.length) {
     toast(picker.preparing() ? 'Espera a que termine de preparar la foto.' : 'Primero elige las fotos.', 'error');

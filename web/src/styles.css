@@ -39,6 +39,7 @@
   --mk-donation: #2563eb;
   --mk-transit: #7c3aed;
   --mk-point: #334155;
+  --mk-given: #0f766e;
 
   --radius: 16px;
   --radius-sm: 10px;
@@ -75,6 +76,7 @@
     --urg-media-soft: #2a230a; --urg-media-text: #fde68a;
     --urg-baja: #94a3b8;
     --mk-point: #475569;
+    --mk-given: #0d9488;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
     --shadow-lg: 0 8px 28px rgb(0 0 0 / 0.45);
   }
@@ -474,6 +476,18 @@ a.row-title:hover { text-decoration: underline; }
 .done-list li { color: var(--ink-2); }
 .done-list .inline-ico { color: var(--ok); }
 
+/* Marcar una entrega. */
+.mark-people { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mark-people .input { width: 112px; }
+.mark-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.mark-cats li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--ok-soft); color: var(--ink); font-weight: 600; font-size: 14px; }
+.mark-cats svg { width: 18px; height: 18px; fill: none; stroke: var(--ok); stroke-width: 2; }
+.ico.ico-given { background: var(--ok-soft); color: var(--ok); }
+.notice.ok { background: var(--ok-soft); color: var(--ink); border-color: transparent; }
+.notice.ok > svg { stroke: var(--ok); }
+.mark-done > div { display: grid; gap: 6px; justify-items: start; }
+.mark-done b { font-size: 16px; }
+
 /* Repetir una publicación anterior. */
 .repeat { display: grid; gap: 8px; }
 .repeat-list { display: grid; gap: 8px; }
@@ -822,6 +836,7 @@ details.card[open] > summary { margin-bottom: 14px; }
 .lg-donation i { background: var(--mk-donation); border-radius: 3px; }
 .lg-transit i { background: var(--mk-transit); }
 .lg-point i { background: var(--mk-point); border-radius: 50% 50% 50% 0; }
+.lg-given i { background: var(--mk-given); border-radius: 2px; transform: rotate(45deg) scale(0.85); }
 .map-filters { position: relative; }
 .map-filters > summary { list-style: none; }
 .map-filters > summary::-webkit-details-marker { display: none; }
@@ -856,12 +871,18 @@ details.card[open] > summary { margin-bottom: 14px; }
 .mk-donation { background: var(--mk-donation); border-radius: 6px; width: 24px; height: 24px; }
 .mk-transit { background: var(--mk-transit); border-radius: 8px; width: 26px; height: 26px; }
 .mk-transit svg { width: 15px; height: 15px; }
+/* Ya se entregó aquí: rombo verde azulado (forma propia, distinta de la necesidad cubierta). */
+.mk-given { background: var(--mk-given); width: 22px; height: 22px; border-radius: 5px; transform: rotate(45deg); }
+.mk-given svg { transform: rotate(-45deg); width: 12px; height: 12px; }
+.legend .mk-given { width: 15px; height: 15px; margin: 0 1.5px; }
+.legend .mk-given svg { width: 10px; height: 10px; }
 .mk-approx { border-style: dashed; }
 .mk-cluster { display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; font-size: 13px; border: 3px solid rgb(255 255 255 / 0.9); box-shadow: 0 1px 6px rgb(0 0 0 / 0.35); font-variant-numeric: tabular-nums; }
 .mk-cluster-need { background: var(--urg-alta); }
 .mk-cluster-donation { background: var(--mk-donation); border-radius: 10px; }
 .mk-cluster-point { background: var(--mk-point); }
 .mk-cluster-transit { background: var(--mk-transit); }
+.mk-cluster-given { background: var(--mk-given); border-radius: 9px; }
 .pin { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); background: var(--mk-point); }
 .pin svg { width: 16px; height: 16px; transform: rotate(45deg); fill: none; stroke: #fff; stroke-width: 2.2; }
 .pin-pick { background: var(--accent); }

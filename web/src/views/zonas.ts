@@ -4,7 +4,8 @@ import { MAX_PHOTOS, needsPhoto } from '../../../src/shared/constants';
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, fmtNum, html, listen, mount, on, timeAgo, toast, whatsappUrl, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, sendKey, type MyInventory, type Pub, type PubItem } from '../api';
+import { api, ApiError, sendKey, type Given, type MyInventory, type Pub, type PubItem } from '../api';
+import { givenRow } from '../given';
 import {
   backLink,
   bindCopy,
@@ -90,6 +91,33 @@ export function zonasView({ root, query }: ViewContext) {
 }
 
 // ---------- Una zona: sus necesidades y ayudar a varias ----------
+/** "Ya se entregó aquí" en la zona (30 días): marcas y entregas confirmadas. Se carga aparte, sin frenar la página. */
+function givenSection(prov: string, canton: string): Html {
+  return html`<section class="card flush" aria-labelledby="h-given">
+    <h2 class="sec-title" id="h-given">Ya se entregó aquí <span class="muted small">últimos 30 días</span></h2>
+    <div data-given></div>
+    <div class="pad"><a class="btn btn-secondary btn-sm" href="#/marcar?prov=${prov}&canton=${canton}">${icon('pin')} Marcar una entrega aquí</a></div>
+  </section>`;
+}
+
+function loadGiven(root: HTMLElement, prov: string, canton: string) {
+  const box = $('[data-given]', root);
+  if (!box) return;
+  void loadInto(
+    box,
+    () => api.get<{ items: Given[] }>(`/marks?province=${prov}&canton=${canton}`),
+    (r) =>
+      mount(
+        box,
+        r.items.length
+          ? html`<ul class="rows">${r.items.slice(0, 6).map(givenRow)}</ul>
+              ${r.items.length > 6 ? html`<p class="pad small"><a href="#/mapa?capas=given,needs&province=${prov}">Ver las ${r.items.length} en el mapa</a></p>` : ''}`
+          : html`<p class="pad muted small">Nadie marcó entregas en esta zona en los últimos 30 días. Si llevaste ayuda, márcala: así otros saben a dónde ir.</p>`,
+      ),
+    2,
+  );
+}
+
 export async function zonaView({ root, params }: ViewContext) {
   const prov = params.prov;
   const canton = params.canton;
@@ -137,8 +165,10 @@ export async function zonaView({ root, params }: ViewContext) {
     mount(
       root,
       html`${backLink('#/zonas', 'Zonas')}${pageHead(name)}
-        ${emptyState('check', 'No hay necesidades abiertas en esta zona', ownCount ? 'Solo están las tuyas, que se gestionan desde «Mi espacio».' : 'Mira otras zonas o vuelve más tarde.', html`<a class="btn btn-secondary btn-sm" href="#/zonas">Ver otras zonas</a>`)}`,
+        ${emptyState('check', 'No hay necesidades abiertas en esta zona', ownCount ? 'Solo están las tuyas, que se gestionan desde «Mi espacio».' : 'Mira otras zonas o vuelve más tarde.', html`<a class="btn btn-secondary btn-sm" href="#/zonas">Ver otras zonas</a>`)}
+        ${givenSection(prov, canton)}`,
     );
+    loadGiven(root, prov, canton);
     return;
   }
 
@@ -167,6 +197,7 @@ export async function zonaView({ root, params }: ViewContext) {
             <span class="muted small">${t.needs === 1 ? '1 necesidad' : `${t.needs} necesidades`}</span></li>`,
         )}</ul>
       </section>
+      ${givenSection(prov, canton)}
       <form class="zone-form" data-zone-help novalidate>
         <div class="stack" data-phase="pick">
           <p class="muted zone-intro">Escribe cuánto das a cada necesidad; deja en 0 lo que no tengas. Al final envías todo junto, una sola vez.</p>
@@ -289,6 +320,7 @@ export async function zonaView({ root, params }: ViewContext) {
     }
   };
 
+  loadGiven(root, prov, canton);
   const offs = [
     bindCopy(root),
     listen(form, 'input', (e) => {

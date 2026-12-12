@@ -125,6 +125,7 @@ const REPORT_TABLE: Record<string, { table: string; hide: string }> = {
   point: { table: 'collection_points', hide: 'active = 0' },
   message: { table: 'messages', hide: 'hidden = 1' },
   user: { table: 'users', hide: 'active = 0' },
+  mark: { table: 'aid_marks', hide: 'hidden = 1' },
 };
 
 export const reportRoutes = new Hono<AppEnv>();
@@ -155,7 +156,7 @@ reportRoutes.post('/', async (c) => {
 reportRoutes.get('/', requireStaff, async (c) => {
   const status = c.req.query('status') ?? 'abierta';
   const rows = await c.get('db').all<Row>(
-    `SELECT r.*, COALESCE(n.title, d.title, o.name, p.name, m.body, u.name) AS entity_title
+    `SELECT r.*, COALESCE(n.title, d.title, o.name, p.name, m.body, u.name, am.locality) AS entity_title
      FROM reports r
      LEFT JOIN needs n ON r.entity_type = 'need' AND n.id = r.entity_id
      LEFT JOIN donations d ON r.entity_type = 'donation' AND d.id = r.entity_id
@@ -163,6 +164,7 @@ reportRoutes.get('/', requireStaff, async (c) => {
      LEFT JOIN collection_points p ON r.entity_type = 'point' AND p.id = r.entity_id
      LEFT JOIN messages m ON r.entity_type = 'message' AND m.id = r.entity_id
      LEFT JOIN users u ON r.entity_type = 'user' AND u.id = r.entity_id
+     LEFT JOIN aid_marks am ON r.entity_type = 'mark' AND am.id = r.entity_id
      WHERE r.status = ? ORDER BY r.created_at DESC LIMIT ?`,
     [status, parseLimit(c.req.query('limit'), 100, 300)],
   );

@@ -1,19 +1,22 @@
-// Mapa nacional: necesidades por urgencia, donaciones, entregas en camino y centros, con filtros y vista de lista.
+// Mapa nacional: necesidades por urgencia, donaciones, entregas en camino, dónde ya se entregó y centros,
+// con filtros y vista de lista.
 import { CATEGORIES, CATEGORY_LABELS, URGENCIES, URGENCY_LABELS } from '../../../src/shared/constants';
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, html, listen, mount, on, toast, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, type MapData, type MapDonation, type MapNeed, type Point } from '../api';
+import { api, type Given, type MapData, type MapDonation, type MapNeed, type Point } from '../api';
 import { catIcon, deliveryModeLabel, errorBox, pointStatusLabel, pointTypeLabel, urgencyTag } from '../components';
 import { provinceOptions, selectOptions } from '../forms';
-import { L, clusterMarker, createMap, donationMarker, gridCluster, meMarker, needMarker, pointMarker, transitMarker } from '../map';
+import { L, clusterMarker, createMap, donationMarker, givenMarker, gridCluster, meMarker, needMarker, pointMarker, transitMarker } from '../map';
+import { categoriesText, dayText, givenRow, peopleText } from '../given';
 import { useGps } from '../location';
 import { state } from '../state';
 import type { ViewContext } from '../router';
 
-type LayerKey = 'needs' | 'covered' | 'donations' | 'deliveries' | 'points';
+type LayerKey = 'needs' | 'covered' | 'donations' | 'deliveries' | 'given' | 'points';
 const LAYERS: { key: LayerKey; label: string; cls: string }[] = [
   { key: 'needs', label: 'Necesidades', cls: 'lg-need' },
+  { key: 'given', label: 'Ya entregado', cls: 'lg-given' },
   { key: 'covered', label: 'Cubiertas', cls: 'lg-covered' },
   { key: 'donations', label: 'Donaciones', cls: 'lg-donation' },
   { key: 'deliveries', label: 'En camino', cls: 'lg-transit' },
@@ -23,7 +26,7 @@ const LAYERS: { key: LayerKey; label: string; cls: string }[] = [
 export function mapaView({ root, query }: ViewContext) {
   const q = (k: string) => query.get(k) ?? '';
   const active = new Set<LayerKey>(
-    (q('capas') || 'needs,donations,deliveries,points').split(',').filter((k): k is LayerKey => LAYERS.some((l) => l.key === k)),
+    (q('capas') || 'needs,given,donations,deliveries,points').split(',').filter((k): k is LayerKey => LAYERS.some((l) => l.key === k)),
   );
   mount(
     root,
@@ -65,7 +68,8 @@ export function mapaView({ root, query }: ViewContext) {
             <li><span class="mk mk-need mk-urg-alta"></span> Urgencia alta</li>
             <li><span class="mk mk-need mk-urg-media"></span> Urgencia media</li>
             <li><span class="mk mk-need mk-urg-baja"></span> Urgencia baja</li>
-            <li><span class="mk mk-need mk-covered">${icon('check')}</span> Necesidad cubierta</li>
+            <li><span class="mk mk-given">${icon('box')}</span> Ya se entregó ayuda aquí (30 días)</li>
+            <li><span class="mk mk-need mk-covered">${icon('check')}</span> Necesidad cubierta (ya tiene quien dé)</li>
             <li><span class="mk mk-donation">${icon('heart')}</span> Donación disponible</li>
             <li><span class="mk mk-transit">${icon('truck')}</span> Entrega en camino</li>
             <li><span class="pin pin-legend">${icon('box')}</span> Centro de acopio o albergue</li>
@@ -86,7 +90,7 @@ export function mapaView({ root, query }: ViewContext) {
   const form = $<HTMLFormElement>('[data-mfilters]', root)!;
   const status = $('[data-map-status]', root)!;
   const list = $('[data-map-list]', root)!;
-  let data: MapData = { needs: [], donations: [], points: [], deliveries: [] };
+  let data: MapData = { needs: [], donations: [], points: [], deliveries: [], given: [] };
   let seq = 0;
   let focused = false;
 
@@ -125,11 +129,22 @@ export function mapaView({ root, query }: ViewContext) {
       ${p.schedule ? html`<span class="small">${icon('clock', 'inline-ico')} ${p.schedule}</span>` : ''}
       <a class="btn btn-primary btn-sm" href="#/centro/${p.id}">Ver centro</a></div>`.__html;
 
+  const givenPopup = (g: Given) =>
+    html`<div class="pop"><div class="pop-tags"><span class="tag ok">Ya se entregó aquí</span></div>
+      <b>${categoriesText(g.categories)}</b>
+      <span class="muted">${placeLabel(g.province_code, g.canton_code, g.locality)}</span>
+      <span class="small">${dayText(g.delivered_on)}${g.people_count ? ` · ${peopleText(g.people_count, g.people_unit)}` : ''}</span>
+      <span class="small">${g.source === 'entrega' ? 'Confirmado por quien lo recibió' : g.by_label ? `Entregó: ${g.by_label}` : 'Marcado por alguien de la comunidad'}</span>
+      ${g.source === 'marca'
+        ? html`<a class="btn btn-secondary btn-sm" href="#/marca/${g.id}">Ver detalle</a>`
+        : html`<a class="btn btn-secondary btn-sm" href="#/necesidad/${g.need_id}">Ver la necesidad</a>`}</div>`.__html;
+
   type Item =
     | { lat: number; lng: number; kind: 'need'; v: MapNeed }
     | { lat: number; lng: number; kind: 'donation'; v: MapDonation }
     | { lat: number; lng: number; kind: 'point'; v: Point }
-    | { lat: number; lng: number; kind: 'transit'; v: MapData['deliveries'][number] };
+    | { lat: number; lng: number; kind: 'transit'; v: MapData['deliveries'][number] }
+    | { lat: number; lng: number; kind: 'given'; v: Given };
 
   const markers = new Map<string, L.Marker>();
   const draw = () => {
@@ -141,6 +156,7 @@ export function mapaView({ root, query }: ViewContext) {
       donation: active.has('donations') ? data.donations.map((v) => ({ lat: v.lat, lng: v.lng, kind: 'donation', v })) : [],
       point: active.has('points') ? data.points.map((v) => ({ lat: Number(v.lat), lng: Number(v.lng), kind: 'point', v })) : [],
       transit: active.has('deliveries') ? data.deliveries.map((v) => ({ lat: v.lat, lng: v.lng, kind: 'transit', v })) : [],
+      given: active.has('given') ? (data.given ?? []).map((v) => ({ lat: v.lat, lng: v.lng, kind: 'given', v })) : [],
     };
     for (const [kind, items] of Object.entries(byKind)) {
       for (const g of gridCluster(items, zoom)) {
@@ -161,6 +177,9 @@ export function mapaView({ root, query }: ViewContext) {
         } else if (it.kind === 'point') {
           m = pointMarker(it.v.type, it.lat, it.lng, it.v.name).bindPopup(pointPopup(it.v));
           markers.set(`point:${it.v.id}`, m);
+        } else if (it.kind === 'given') {
+          m = givenMarker(it.lat, it.lng, it.v.approx, `Ya se entregó: ${categoriesText(it.v.categories)}`).bindPopup(givenPopup(it.v));
+          markers.set(`given:${it.v.id}`, m);
         } else {
           m = transitMarker(it.lat, it.lng).bindPopup(
             html`<div class="pop"><b>Entrega en camino</b><span class="small muted">Zona aproximada del destino.</span><a class="btn btn-secondary btn-sm" href="#/necesidad/${it.v.need_id}">Ver la necesidad</a></div>`.__html,
@@ -169,7 +188,7 @@ export function mapaView({ root, query }: ViewContext) {
         m.addTo(group);
       }
     }
-    const shown = byKind.need.length + byKind.donation.length + byKind.point.length + byKind.transit.length;
+    const shown = byKind.need.length + byKind.donation.length + byKind.point.length + byKind.transit.length + byKind.given.length;
     status.textContent = shown ? '' : 'No hay nada con estos filtros en el mapa.';
     if (!list.hidden) drawList();
   };
@@ -180,6 +199,7 @@ export function mapaView({ root, query }: ViewContext) {
     const needs = data.needs.filter((n) => (n.status === 'cubierta' ? active.has('covered') : active.has('needs'))).sort((a, b) => dist(a) - dist(b));
     const dons = active.has('donations') ? [...data.donations].sort((a, b) => dist(a) - dist(b)) : [];
     const pts = active.has('points') ? [...data.points].sort((a, b) => dist(a) - dist(b)) : [];
+    const given = active.has('given') ? [...(data.given ?? [])].sort((a, b) => dist(a) - dist(b)) : [];
     const section = (title: string, rows: Html[], total: number) =>
       rows.length
         ? html`<section class="card flush"><h2 class="sec-title">${title} <span class="muted num">${total}</span></h2><ul class="rows">${rows}</ul></section>`
@@ -196,6 +216,7 @@ export function mapaView({ root, query }: ViewContext) {
           ),
           needs.length,
         )}
+        ${section('Ya se entregó (30 días)', given.slice(0, 60).map(givenRow), given.length)}
         ${section(
           'Donaciones',
           dons.slice(0, 60).map(
@@ -212,7 +233,7 @@ export function mapaView({ root, query }: ViewContext) {
           ),
           pts.length,
         )}
-        ${!needs.length && !dons.length && !pts.length ? html`<div class="card"><p class="muted">No hay nada con estos filtros.</p></div>` : ''}`,
+        ${!needs.length && !dons.length && !pts.length && !given.length ? html`<div class="card"><p class="muted">No hay nada con estos filtros.</p></div>` : ''}`,
     );
   };
 
@@ -230,14 +251,24 @@ export function mapaView({ root, query }: ViewContext) {
       draw();
       if (!focused) {
         focused = true;
-        const focus = q('necesidad') ? `need:${q('necesidad')}` : q('donacion') ? `donation:${q('donacion')}` : q('centro') ? `point:${q('centro')}` : '';
+        const focus = q('necesidad')
+          ? `need:${q('necesidad')}`
+          : q('donacion')
+            ? `donation:${q('donacion')}`
+            : q('centro')
+              ? `point:${q('centro')}`
+              : q('marca')
+                ? `given:${q('marca')}`
+                : '';
         const item = focus.startsWith('need:')
           ? data.needs.find((n) => n.id === q('necesidad'))
           : focus.startsWith('donation:')
             ? data.donations.find((d) => d.id === q('donacion'))
-            : focus
-              ? data.points.find((x) => x.id === q('centro'))
-              : null;
+            : focus.startsWith('given:')
+              ? (data.given ?? []).find((g) => g.id === q('marca'))
+              : focus
+                ? data.points.find((x) => x.id === q('centro'))
+                : null;
         if (item) {
           map.setView([Number(item.lat), Number(item.lng)], 14);
           setTimeout(() => markers.get(focus)?.openPopup(), 50);

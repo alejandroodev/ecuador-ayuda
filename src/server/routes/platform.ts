@@ -13,14 +13,13 @@ import {
   UNIT_LABELS,
   URGENCIES,
 } from '../../shared/constants.js';
-import { getProvince } from '../../shared/territory.js';
-import { roundCoord } from '../../shared/geo.js';
 import { getActor, ownsPub, requireAdmin, requireStaff } from '../access.js';
 import { hashPassword } from '../auth.js';
 import { auditStmt, loadItems, maybeMaintain, type PubKind } from '../domain.js';
 import { fail, idSchema, marks, nowIso, optionalText, parseLimit, readJson } from '../http.js';
-import { privatePub, publicPoint, publicPub, pubSelect, PUBLIC_WHERE } from '../privacy.js';
+import { placeOf, privatePub, publicPoint, publicPub, pubSelect, PUBLIC_WHERE } from '../privacy.js';
 import { publicPhotos } from './publications.js';
+import { givenItems } from './marks.js';
 
 const inList = (values: readonly string[]) => values.map((s) => `'${s}'`).join(', ');
 const OPEN_NEEDS = `p.status IN (${inList(NEED_OPEN)})`;
@@ -242,26 +241,6 @@ statsRoutes.get('/', async (c) => {
 });
 
 // ---------- Mapa nacional ----------
-// Ubicación aproximada (~1 km). Si una publicación no tiene coordenadas se dibuja cerca de la
-// capital de su provincia, con un desplazamiento fijo, y se marca como aproximada.
-function jitter(id: string): [number, number] {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  const a = ((h >>> 0) % 1000) / 1000;
-  const b = (((h >>> 10) >>> 0) % 1000) / 1000;
-  return [(a - 0.5) * 0.12, (b - 0.5) * 0.12];
-}
-
-function placeOf(r: Row): { lat: number; lng: number; approx: boolean } | null {
-  const lat = roundCoord(r.lat as number | null);
-  const lng = roundCoord(r.lng as number | null);
-  if (lat !== null && lng !== null) return { lat, lng, approx: false };
-  const p = getProvince(String(r.province_code ?? ''));
-  if (!p) return null;
-  const [dy, dx] = jitter(String(r.id));
-  return { lat: Math.round((p.lat + dy) * 1000) / 1000, lng: Math.round((p.lng + dx) * 1000) / 1000, approx: true };
-}
-
 function parseBbox(v: string | undefined): [number, number, number, number] | null {
   if (!v) return null;
   const n = v.split(',').map(Number);
@@ -274,7 +253,7 @@ mapRoutes.get('/', async (c) => {
   const db = c.get('db');
   await maybeMaintain(db);
   const q = c.req.query();
-  const layers = new Set((q.layers ?? 'needs,donations,points,deliveries,covered').split(','));
+  const layers = new Set((q.layers ?? 'needs,donations,points,deliveries,covered,given').split(','));
   const bbox = parseBbox(q.bbox);
   const inBox = (p: { lat: number; lng: number }) => !bbox || (p.lat >= bbox[0] && p.lng >= bbox[1] && p.lat <= bbox[2] && p.lng <= bbox[3]);
   const filters = (kind: PubKind) => {
@@ -300,7 +279,7 @@ mapRoutes.get('/', async (c) => {
     return { where, params };
   };
 
-  const out: Record<string, unknown[]> = { needs: [], donations: [], points: [], deliveries: [] };
+  const out: Record<string, unknown[]> = { needs: [], donations: [], points: [], deliveries: [], given: [] };
 
   if (layers.has('needs') || layers.has('covered')) {
     const { where, params } = filters('need');
@@ -355,6 +334,11 @@ mapRoutes.get('/', async (c) => {
       const pl = placeOf({ ...r, id: r.need_id });
       if (pl && inBox(pl)) out.deliveries.push({ need_id: r.need_id, status: r.status, ...pl });
     }
+  }
+  if (layers.has('given')) {
+    // Dónde ya se entregó ayuda (últimos 30 días): marcas a mano y entregas confirmadas.
+    const category = q.category && (CATEGORIES as readonly string[]).includes(q.category) ? q.category : undefined;
+    out.given = (await givenItems(db, { province: q.province, canton: q.canton, category })).filter(inBox);
   }
   if (layers.has('points')) {
     const rows = await db.all<Row>(

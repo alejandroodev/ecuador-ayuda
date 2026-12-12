@@ -47,6 +47,8 @@ route('/ofrecer/:id', 'necesidades', 'Quiero ayudar', lazy(() => import('./views
 route('/pedir/:id', 'donaciones', 'Pedir una donación', lazy(() => import('./views/pedir'), (m) => m.pedirView));
 route('/entrega/nueva', 'mi', 'Programar entrega', lazy(entrega, (m) => m.nuevaEntregaView));
 route('/entrega/:id', 'mi', 'Entrega', lazy(entrega, (m) => m.entregaView));
+route('/marcar', 'publicar', 'Marcar una entrega', lazy(() => import('./views/marcar'), (m) => m.marcarView));
+route('/marca/:id', 'mapa', 'Entrega marcada', lazy(() => import('./views/marcar'), (m) => m.marcaView));
 route('/seguimiento', 'seguimiento', 'Seguir una entrega', lazy(() => import('./views/seguimiento'), (m) => m.seguimientoView));
 route('/seguimiento/:code', 'seguimiento', 'Seguimiento', lazy(() => import('./views/seguimiento'), (m) => m.seguimientoView));
 route('/organizaciones', 'organizaciones', 'Organizaciones', lazy(organizaciones, (m) => m.organizacionesView));
