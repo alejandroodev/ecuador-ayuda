@@ -90,27 +90,46 @@ function renderBell() {
   b.setAttribute('aria-label', n ? `Avisos: ${n} sin leer` : 'Avisos');
 }
 
+// Pie de página: emergencia primero, luego las secciones en dos grupos, el ahorro de datos y la firma.
 function renderFooter() {
   const c = state.config;
   mount(
     $('#foot')!,
-    html`<p class="foot-emergency">${icon('phone')}<span>¿Hay riesgo para la vida? Llama al <a href="tel:${c.emergencyPhone}"><b>${c.emergencyPhone}</b></a>. Esta página coordina ayuda comunitaria; no reemplaza a los servicios de emergencia.</span></p>
-      <nav class="foot-links" aria-label="Más secciones">
-        <a href="#/seguimiento">Seguir una entrega</a>
-        <a href="#/voluntariado">Voluntariado</a>
-        <a href="#/organizaciones">Organizaciones</a>
-        <a href="#/estadisticas">Estadísticas</a>
-        <a href="#/privacidad">Privacidad</a>
-        ${isStaff() ? html`<a href="#/coordinacion">Coordinación</a>` : html`<a href="#/entrar?next=${encodeURIComponent('/coordinacion')}">Acceso del equipo</a>`}
+    html`<section class="foot-emergency" aria-labelledby="foot-emergency-title">
+        <span class="ico" aria-hidden="true">${icon('phone')}</span>
+        <div class="foot-emergency-body">
+          <h2 class="foot-emergency-title" id="foot-emergency-title">¿Hay riesgo para la vida?</h2>
+          <p>Llama al <b class="num">${c.emergencyPhone}</b>. Esta página coordina ayuda comunitaria; no reemplaza a los servicios de emergencia.</p>
+          <a class="btn btn-secondary btn-sm" href="tel:${c.emergencyPhone}">Llamar al ${c.emergencyPhone}</a>
+        </div>
+      </section>
+      <nav class="foot-nav" aria-label="Más secciones">
+        <div class="foot-group">
+          <h2 class="foot-head" id="foot-participa">Participa</h2>
+          <ul aria-labelledby="foot-participa">
+            <li><a href="#/voluntariado">Voluntariado</a></li>
+            <li><a href="#/organizaciones">Organizaciones</a></li>
+            <li><a href="#/seguimiento">Seguir una entrega</a></li>
+          </ul>
+        </div>
+        <div class="foot-group">
+          <h2 class="foot-head" id="foot-pagina">Sobre esta página</h2>
+          <ul aria-labelledby="foot-pagina">
+            <li><a href="#/estadisticas">Estadísticas</a></li>
+            <li><a href="#/privacidad">Privacidad</a></li>
+            <li>${isStaff() ? html`<a href="#/coordinacion">Coordinación</a>` : html`<a href="#/entrar?next=${encodeURIComponent('/coordinacion')}">Acceso del equipo</a>`}</li>
+          </ul>
+        </div>
       </nav>
       <div class="saver-row">
-        <button class="saver-toggle" type="button" data-saver-toggle aria-pressed="${String(dataSaver())}"><span class="switch" aria-hidden="true"></span><span>Ahorro de datos</span></button>
-        <span class="small">${dataSaver()
+        <button class="saver-toggle" type="button" data-saver-toggle aria-pressed="${String(dataSaver())}" aria-describedby="saver-hint"><span>Ahorro de datos</span><span class="switch" aria-hidden="true"></span></button>
+        <p class="saver-hint" id="saver-hint">${dataSaver()
           ? saverPref() === 'auto'
             ? 'Activado porque tu señal es lenta: lista en lugar del mapa y fotos solo al tocarlas.'
             : 'Activado: lista en lugar del mapa y fotos solo al tocarlas.'
-          : 'Úsalo si tu señal es lenta o te quedan pocos datos.'}</span>
-      </div>`,
+          : 'Úsalo si tu señal es lenta o te quedan pocos datos.'}</p>
+      </div>
+      <p class="foot-sign">Ecuador Ayuda · Coordinación de ayuda humanitaria</p>`,
   );
 }
 
