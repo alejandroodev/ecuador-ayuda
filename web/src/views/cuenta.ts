@@ -41,8 +41,8 @@ export async function entrarView({ root, query }: ViewContext) {
     html`<div class="auth-wrap">
       ${pageHead('Tu cuenta', 'No necesitas cuenta para pedir u ofrecer ayuda. Con una cuenta ves todo en un lugar, recibes mensajes y puedes representar a una organización.')}
       <div class="seg seg-wide" role="tablist" aria-label="Entrar o registrarse">
-        <button class="seg-btn" type="button" role="tab" id="t-in" aria-controls="p-in" aria-selected="${tab === 'entrar'}" data-tab="entrar">Entrar</button>
-        <button class="seg-btn" type="button" role="tab" id="t-reg" aria-controls="p-reg" aria-selected="${tab === 'registro'}" data-tab="registro">Crear cuenta</button>
+        <button class="seg-btn" type="button" role="tab" id="t-in" aria-controls="p-in" aria-selected="${String(tab === 'entrar')}" data-tab="entrar">Entrar</button>
+        <button class="seg-btn" type="button" role="tab" id="t-reg" aria-controls="p-reg" aria-selected="${String(tab === 'registro')}" data-tab="registro">Crear cuenta</button>
       </div>
       <form class="card form" id="p-in" role="tabpanel" aria-labelledby="t-in" data-login ${tab === 'entrar' ? '' : 'hidden'}>
         <div class="field"><label for="l-email">Correo</label><input class="input" id="l-email" name="email" type="email" autocomplete="username" required /></div>

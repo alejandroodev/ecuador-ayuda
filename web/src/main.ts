@@ -95,7 +95,7 @@ function renderFooter() {
         ${isStaff() ? html`<a href="#/coordinacion">Coordinación</a>` : html`<a href="#/entrar?next=${encodeURIComponent('/coordinacion')}">Acceso del equipo</a>`}
       </nav>
       <div class="saver-row">
-        <button class="saver-toggle" type="button" data-saver-toggle aria-pressed="${dataSaver()}"><span class="switch" aria-hidden="true"></span><span>Ahorro de datos</span></button>
+        <button class="saver-toggle" type="button" data-saver-toggle aria-pressed="${String(dataSaver())}"><span class="switch" aria-hidden="true"></span><span>Ahorro de datos</span></button>
         <span class="small">${dataSaver()
           ? saverPref() === 'auto'
             ? 'Activado porque tu señal es lenta: lista en lugar del mapa y fotos solo al tocarlas.'

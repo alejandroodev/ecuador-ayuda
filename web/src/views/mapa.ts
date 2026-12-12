@@ -30,7 +30,7 @@ export function mapaView({ root, query }: ViewContext) {
     html`<div class="map-page">
       <div class="map-bar">
         <div class="chips" role="group" aria-label="Capas del mapa">${LAYERS.map(
-          (l) => html`<button class="chip ${l.cls}" type="button" data-layer="${l.key}" aria-pressed="${active.has(l.key)}"><i aria-hidden="true"></i>${l.label}</button>`,
+          (l) => html`<button class="chip ${l.cls}" type="button" data-layer="${l.key}" aria-pressed="${String(active.has(l.key))}"><i aria-hidden="true"></i>${l.label}</button>`,
         )}</div>
         <details class="map-filters">
           <summary class="btn btn-secondary btn-sm">${icon('filter')} Filtros<span class="badge num" data-fcount hidden></span></summary>
