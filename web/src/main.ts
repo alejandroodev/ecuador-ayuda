@@ -1,11 +1,11 @@
 // Arranque: rutas, configuración, sesión, campana de avisos, cuenta, pie de página y modo sin conexión.
-import { html, mount, on, $ } from './dom';
+import { html, mount, on, timeAgo, $ } from './dom';
 import { icon } from './icons';
 import { api, type Me, type PublicConfig } from './api';
 import { isStaff, setConfig, setSession, setUnread, state, subscribe } from './state';
 import { links } from './links';
 import { dataSaver, pollEvery, saverPref, setSaver, slowNetwork, watchNetwork } from './saver';
-import { route, startRouter, type View } from './router';
+import { render, route, startRouter, type View } from './router';
 import { inicioView } from './views/inicio';
 import { necesidadesView, donacionesView } from './views/lista';
 import { necesidadView, donacionView } from './views/ficha';
@@ -105,6 +105,36 @@ function renderFooter() {
   );
 }
 
+// ---------- Señal lenta: se muestra lo guardado y se ofrece actualizar cuando llega lo nuevo ----------
+let staleSince: string | null = null;
+let freshReady = false;
+
+function staleNote(): HTMLElement {
+  let note = $('#stale-note');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'stale-note';
+    note.className = 'stale-note';
+    note.setAttribute('role', 'status');
+    note.hidden = true;
+    $('#offline')!.after(note);
+  }
+  return note;
+}
+
+function renderStale() {
+  const note = staleNote();
+  // Sin señal ya avisa la franja de "Sin señal".
+  note.hidden = !staleSince || !navigator.onLine;
+  if (note.hidden) return;
+  mount(
+    note,
+    freshReady
+      ? html`<span>Ya llegó lo más reciente.</span><button class="btn btn-ghost btn-sm" type="button" data-fresh-load>${icon('refresh')} Actualizar</button>`
+      : html`<span>La señal está lenta: te mostramos lo guardado ${timeAgo(staleSince!)}. Lo nuevo está en camino.</span>`,
+  );
+}
+
 /** Aviso, una vez por visita, de que el ahorro se activó solo porque la señal es lenta. */
 function renderSaverNote() {
   let note = $('#saver-note');
@@ -158,6 +188,31 @@ window.addEventListener('ea:saver', () => {
   renderSaverNote();
 });
 on(document, 'click', '[data-saver-toggle]', () => setSaver(!dataSaver()));
+window.addEventListener('ea:stale', (e) => {
+  const { savedAt } = (e as CustomEvent<{ savedAt: string }>).detail;
+  // Si varias partes de la pantalla llegaron de la copia, se cuenta la más vieja.
+  if (!staleSince || savedAt < staleSince) staleSince = savedAt;
+  freshReady = false;
+  renderStale();
+});
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if ((e.data as { type?: string } | null)?.type !== 'ea:fresh' || !staleSince) return;
+  freshReady = true;
+  renderStale();
+});
+on(document, 'click', '[data-fresh-load]', () => {
+  staleSince = null;
+  freshReady = false;
+  renderStale();
+  void render();
+});
+window.addEventListener('hashchange', () => {
+  staleSince = null;
+  freshReady = false;
+  renderStale();
+});
+window.addEventListener('online', renderStale);
+window.addEventListener('offline', renderStale);
 on(document, 'click', '[data-saver-off]', () => {
   sessionStorage.setItem('ea.saver-note', '1');
   setSaver(false);

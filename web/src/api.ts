@@ -73,6 +73,9 @@ async function request<T>(method: string, path: string, body?: unknown, raw?: Bl
     const msg = (data as { error?: string } | null)?.error ?? 'No se pudo completar la acción. Inténtalo de nuevo.';
     throw new ApiError(msg, res.status);
   }
+  // Con señal lenta, el service worker responde con la copia guardada (y la hora en que se guardó).
+  const savedAt = res.headers.get('x-ea-saved-at');
+  if (method === 'GET' && savedAt) window.dispatchEvent(new CustomEvent('ea:stale', { detail: { path, savedAt } }));
   return data as T;
 }
 
