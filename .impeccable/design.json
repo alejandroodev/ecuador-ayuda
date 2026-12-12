@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T12:00:00-05:00",
+  "title": "Design System: Alertas Lluvias",
+  "extensions": {
+    "colorMeta": {
+      "mist-gray": { "role": "neutral", "displayName": "Gris niebla", "canonical": "#f3f4f6", "dark": "#0b1220", "cssVar": "--bg", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "card-white": { "role": "neutral", "displayName": "Blanco tarjeta", "canonical": "#ffffff", "dark": "#111a2b", "cssVar": "--surface", "tonalRamp": ["#0b1220", "#111a2b", "#162236", "#233149", "#9ca3af", "#e5e7eb", "#f9fafb", "#ffffff"] },
+      "card-recess": { "role": "neutral", "displayName": "Tarjeta hundida", "canonical": "#f9fafb", "dark": "#162236", "cssVar": "--surface-2", "tonalRamp": ["#0b1220", "#111a2b", "#162236", "#233149", "#9ca3af", "#e5e7eb", "#f3f4f6", "#f9fafb"] },
+      "night-ink": { "role": "neutral", "displayName": "Tinta noche", "canonical": "#111827", "dark": "#f3f4f6", "cssVar": "--ink", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "slate-ink": { "role": "neutral", "displayName": "Tinta pizarra", "canonical": "#374151", "dark": "#d1d5db", "cssVar": "--ink-2", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "muted-ink": { "role": "neutral", "displayName": "Tinta apagada", "canonical": "#6b7280", "dark": "#9ca3af", "cssVar": "--ink-3", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "hairline": { "role": "neutral", "displayName": "Filete", "canonical": "#e5e7eb", "dark": "#233149", "cssVar": "--line", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "hairline-strong": { "role": "neutral", "displayName": "Filete fuerte", "canonical": "#d1d5db", "dark": "#31415e", "cssVar": "--line-strong", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "action-blue": { "role": "primary", "displayName": "Azul de acción", "canonical": "#2563eb", "dark": "#2563eb", "cssVar": "--accent", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "action-blue-deep": { "role": "primary", "displayName": "Azul de acción profundo", "canonical": "#1d4ed8", "dark": "#1d4ed8", "cssVar": "--accent-hover / --accent-text (claro)", "note": "En oscuro el texto azul (--accent-text) es #93c5fd.", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "action-blue-wash": { "role": "primary", "displayName": "Lavado azul", "canonical": "#dbeafe", "dark": "#172b4d", "cssVar": "--accent-soft", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "confirm-green": { "role": "neutral", "displayName": "Verde de confirmación", "canonical": "#15803d", "dark": "#22c55e", "cssVar": "--ok", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#22c55e", "#86efac", "#bbf7d0", "#dcfce7"] },
+      "confirm-green-wash": { "role": "neutral", "displayName": "Lavado de confirmación", "canonical": "#dcfce7", "dark": "#0f2a1c", "cssVar": "--ok-soft", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#22c55e", "#86efac", "#bbf7d0", "#dcfce7"] },
+      "fault-red": { "role": "neutral", "displayName": "Rojo de falla", "canonical": "#b91c1c", "dark": "#f87171", "cssVar": "--danger", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fee2e2"] },
+      "fault-red-wash": { "role": "neutral", "displayName": "Lavado de falla", "canonical": "#fee2e2", "dark": "#2a1215", "cssVar": "--danger-soft", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fee2e2"] },
+      "level-verde": { "role": "secondary", "displayName": "Nivel verde", "canonical": "#15803d", "dark": "#15803d", "cssVar": "--lv-verde", "ink": "#ffffff", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#22c55e", "#86efac", "#bbf7d0", "#ecfdf3"] },
+      "level-verde-wash": { "role": "secondary", "displayName": "Lavado verde", "canonical": "#ecfdf3", "dark": "#0f2419", "cssVar": "--lv-verde-soft", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#22c55e", "#86efac", "#bbf7d0", "#ecfdf3"] },
+      "level-verde-text": { "role": "secondary", "displayName": "Texto verde", "canonical": "#14532d", "dark": "#bbf7d0", "cssVar": "--lv-verde-text", "tonalRamp": ["#052e16", "#14532d", "#166534", "#15803d", "#22c55e", "#86efac", "#bbf7d0", "#ecfdf3"] },
+      "level-amarillo": { "role": "secondary", "displayName": "Nivel amarillo", "canonical": "#facc15", "dark": "#facc15", "cssVar": "--lv-amarillo", "ink": "#422006", "tonalRamp": ["#422006", "#713f12", "#854d0e", "#a16207", "#facc15", "#fde047", "#fef08a", "#fefce8"] },
+      "level-amarillo-ink": { "role": "secondary", "displayName": "Tinta sobre amarillo", "canonical": "#422006", "dark": "#422006", "cssVar": "--lv-amarillo-ink", "tonalRamp": ["#422006", "#713f12", "#854d0e", "#a16207", "#facc15", "#fde047", "#fef08a", "#fefce8"] },
+      "level-amarillo-wash": { "role": "secondary", "displayName": "Lavado amarillo", "canonical": "#fefce8", "dark": "#2a230a", "cssVar": "--lv-amarillo-soft", "tonalRamp": ["#422006", "#713f12", "#854d0e", "#a16207", "#facc15", "#fde047", "#fef08a", "#fefce8"] },
+      "level-amarillo-text": { "role": "secondary", "displayName": "Texto amarillo", "canonical": "#713f12", "dark": "#fde68a", "cssVar": "--lv-amarillo-text", "tonalRamp": ["#422006", "#713f12", "#854d0e", "#a16207", "#facc15", "#fde047", "#fef08a", "#fefce8"] },
+      "level-naranja": { "role": "secondary", "displayName": "Nivel naranja", "canonical": "#c2410c", "dark": "#ea580c", "cssVar": "--lv-naranja", "ink": "#ffffff", "tonalRamp": ["#431407", "#7c2d12", "#9a3412", "#c2410c", "#ea580c", "#fb923c", "#fed7aa", "#fff4ec"] },
+      "level-naranja-wash": { "role": "secondary", "displayName": "Lavado naranja", "canonical": "#fff4ec", "dark": "#2c1a0e", "cssVar": "--lv-naranja-soft", "tonalRamp": ["#431407", "#7c2d12", "#9a3412", "#c2410c", "#ea580c", "#fb923c", "#fed7aa", "#fff4ec"] },
+      "level-naranja-text": { "role": "secondary", "displayName": "Texto naranja", "canonical": "#7c2d12", "dark": "#fed7aa", "cssVar": "--lv-naranja-text", "tonalRamp": ["#431407", "#7c2d12", "#9a3412", "#c2410c", "#ea580c", "#fb923c", "#fed7aa", "#fff4ec"] },
+      "level-rojo": { "role": "secondary", "displayName": "Nivel rojo", "canonical": "#dc2626", "dark": "#dc2626", "cssVar": "--lv-rojo", "ink": "#ffffff", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] },
+      "level-rojo-wash": { "role": "secondary", "displayName": "Lavado rojo", "canonical": "#fef2f2", "dark": "#2c1214", "cssVar": "--lv-rojo-soft", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] },
+      "level-rojo-text": { "role": "secondary", "displayName": "Texto rojo", "canonical": "#7f1d1d", "dark": "#fecaca", "cssVar": "--lv-rojo-text", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] },
+      "whatsapp-green": { "role": "secondary", "displayName": "Verde WhatsApp", "canonical": "#0f7a40", "dark": "#0f7a40", "tonalRamp": ["#06331b", "#0a4d29", "#0b6434", "#0f7a40", "#2f9a5f", "#6cc493", "#b4e5c8", "#e3f6ec"] },
+      "whatsapp-green-deep": { "role": "secondary", "displayName": "Verde WhatsApp profundo", "canonical": "#0b6434", "dark": "#0b6434", "tonalRamp": ["#06331b", "#0a4d29", "#0b6434", "#0f7a40", "#2f9a5f", "#6cc493", "#b4e5c8", "#e3f6ec"] },
+      "point-acopio": { "role": "secondary", "displayName": "Punto de acopio", "canonical": "#2563eb", "source": "web/src/icons.ts POINT_COLOR", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "point-albergue": { "role": "secondary", "displayName": "Albergue", "canonical": "#7c3aed", "source": "web/src/icons.ts POINT_COLOR", "tonalRamp": ["#2e1065", "#4c1d95", "#5b21b6", "#7c3aed", "#8b5cf6", "#c4b5fd", "#ddd6fe", "#ede9fe"] },
+      "point-reparto": { "role": "secondary", "displayName": "Punto de reparto", "canonical": "#475569", "source": "web/src/icons.ts POINT_COLOR", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#475569", "#64748b", "#cbd5e1", "#e2e8f0", "#f1f5f9"] },
+      "point-salud": { "role": "secondary", "displayName": "Atención de salud", "canonical": "#0e7490", "source": "web/src/icons.ts POINT_COLOR", "tonalRamp": ["#083344", "#164e63", "#155e75", "#0e7490", "#06b6d4", "#67e8f9", "#a5f3fc", "#cffafe"] },
+      "rain-trace": { "role": "tertiary", "displayName": "Lluvia: nada", "canonical": "#e5e7eb", "dark": "#233149", "cssVar": "--rain-0", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
+      "rain-light": { "role": "tertiary", "displayName": "Lluvia ligera", "canonical": "#93c5fd", "cssVar": "--rain-1", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#3b82f6", "#93c5fd", "#bfdbfe", "#dbeafe"] },
+      "rain-moderate": { "role": "tertiary", "displayName": "Lluvia moderada", "canonical": "#60a5fa", "cssVar": "--rain-2", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#3b82f6", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "rain-steady": { "role": "tertiary", "displayName": "Lluvia constante", "canonical": "#3b82f6", "cssVar": "--rain-3", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#3b82f6", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "rain-heavy": { "role": "tertiary", "displayName": "Lluvia fuerte", "canonical": "#1d4ed8", "cssVar": "--rain-4", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#3b82f6", "#60a5fa", "#bfdbfe", "#dbeafe"] },
+      "rain-torrential": { "role": "tertiary", "displayName": "Lluvia torrencial", "canonical": "#1e3a8a", "cssVar": "--rain-5", "tonalRamp": ["#172554", "#1e3a8a", "#1e40af", "#1d4ed8", "#3b82f6", "#60a5fa", "#bfdbfe", "#dbeafe"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Solo la temperatura actual de la tarjeta del tiempo (.wx-temp)." },
+      "headline": { "displayName": "Headline", "purpose": "Título de página (.page-head h1)." },
+      "level-headline": { "displayName": "Titular de nivel", "purpose": "Titular de peligro de la tarjeta del tiempo (.wx-level) en el tono -text del nivel; también títulos de éxito y de inicio de sesión." },
+      "title": { "displayName": "Title", "purpose": "Títulos de sección dentro de tarjetas (.sec-title)." },
+      "body": { "displayName": "Body", "purpose": "Texto corrido, botones (600) y campos; 16px mínimo en campos." },
+      "body-small": { "displayName": "Body small", "purpose": "Metadatos, subtítulos de fila, origen del aviso, enlaces de sección." },
+      "label": { "displayName": "Label", "purpose": "Chips de nivel (.chip)." },
+      "code": { "displayName": "Code", "purpose": "Código de entrega ENT-XXXXXX (.code-big)." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px rgb(17 24 39 / 0.05), 0 4px 14px rgb(17 24 39 / 0.06)", "dark": "0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25)", "purpose": "Tarjetas, tarjetas de acción y mapa (--shadow)." },
+      { "name": "lifted", "value": "0 8px 28px rgb(17 24 39 / 0.14)", "dark": "0 8px 28px rgb(0 0 0 / 0.45)", "purpose": "Avisos emergentes, hoja de ubicación, hover de tarjetas de acción (--shadow-lg)." },
+      { "name": "focus-field", "value": "0 0 0 3px var(--accent-soft)", "purpose": "Halo de campo enfocado." },
+      { "name": "focus-ring", "value": "outline: 3px solid var(--accent); outline-offset: 2px", "purpose": "Anillo de foco global (:focus-visible)." },
+      { "name": "pin", "value": "0 2px 6px rgb(0 0 0 / 0.35)", "purpose": "Pines del mapa, con borde blanco de 2px." },
+      { "name": "pin-me", "value": "0 0 0 6px rgb(37 99 235 / 0.25)", "purpose": "Halo del punto 'mi ubicación'." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Entradas y transiciones de tarjetas (--ease)." },
+      { "name": "press", "value": "transform: scale(0.98); 0.1s", "purpose": "Activo de botones y tarjetas de acción." },
+      { "name": "color-hover", "value": "background-color 0.15s, border-color 0.15s", "purpose": "Hover de botones." },
+      { "name": "reveal", "value": "0.22s var(--ease), opacity 0 y translateY(-4px) de inicio", "purpose": "Detalle expandible de filas." },
+      { "name": "toast-in", "value": "0.25s var(--ease), translateY(8px) de inicio", "purpose": "Aviso emergente." },
+      { "name": "sheet-in", "value": "0.25s var(--ease), translateY(16px) de inicio", "purpose": "Hoja de ubicación." },
+      { "name": "shimmer", "value": "1.2s linear infinite", "purpose": "Esqueletos de carga." },
+      { "name": "reduced-motion", "value": "animation y transition a 0.01ms", "purpose": "prefers-reduced-motion: reduce." }
+    ],
+    "breakpoints": [
+      { "name": "two-field", "value": "600px", "purpose": "Formularios en dos columnas; por debajo, la hoja de ubicación es hoja inferior." },
+      { "name": "desktop", "value": "900px", "purpose": "Navegación superior en píldoras, sin barra inferior, inicio en dos columnas (1.35fr / 1fr) con nodos reubicados." }
+    ],
+    "layout": {
+      "container": "1040px",
+      "topbar": "60px",
+      "tabbar": "60px",
+      "tap": "48px",
+      "tapMin": "44px",
+      "homeOrderMobile": ["tarjeta del tiempo", "acciones 2x2", "próximas horas", "alertas", "consejos", "puntos cercanos"]
+    },
+    "manifest": { "theme_color": "#FFFFFF", "background_color": "#F3F4F6", "display": "standalone" }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal: azul de acción, texto blanco, 48px.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Enviar pedido</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 18px; border-radius:12px; border:1px solid transparent; font:600 16px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; cursor:pointer; transition:background-color .15s, border-color .15s, transform .1s; } .ds-btn:active { transform:scale(.98); } .ds-btn:focus-visible { outline:3px solid #2563eb; outline-offset:2px; } .ds-btn-primary { background:#2563eb; color:#fff; } .ds-btn-primary:hover { background:#1d4ed8; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción alternativa: blanco con filete fuerte.",
+      "html": "<button class=\"ds-btn2\">Cambiar ubicación</button>",
+      "css": ".ds-btn2 { display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 18px; border-radius:12px; border:1px solid #d1d5db; background:#fff; color:#111827; font:600 16px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; cursor:pointer; transition:background-color .15s, transform .1s; } .ds-btn2:hover { background:#f9fafb; } .ds-btn2:active { transform:scale(.98); } .ds-btn2:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Call 911 Button",
+      "kind": "button",
+      "refersTo": "button-call",
+      "description": "Solo en nivel rojo, dentro de la tarjeta del tiempo.",
+      "html": "<a class=\"ds-btn-call\" href=\"tel:911\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z\"/></svg> Llamar al 911</a>",
+      "css": ".ds-btn-call { display:inline-flex; align-items:center; gap:8px; min-height:48px; padding:0 18px; border-radius:12px; background:#dc2626; color:#fff; font:600 16px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; text-decoration:none; transition:background-color .15s, transform .1s; } .ds-btn-call:hover { background:#b91c1c; } .ds-btn-call:active { transform:scale(.98); } .ds-btn-call:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "WhatsApp Share Button",
+      "kind": "button",
+      "refersTo": "button-whatsapp",
+      "description": "Siempre 'Compartir por WhatsApp'; verde #0f7a40.",
+      "html": "<a class=\"ds-btn-wa\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><path d=\"M8.6 13.5l6.8 4M15.4 6.5l-6.8 4\"/></svg> Compartir por WhatsApp</a>",
+      "css": ".ds-btn-wa { display:inline-flex; align-items:center; gap:8px; min-height:48px; padding:0 18px; border-radius:12px; background:#0f7a40; color:#fff; font:600 16px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; text-decoration:none; transition:background-color .15s, transform .1s; } .ds-btn-wa:hover { background:#0b6434; } .ds-btn-wa:active { transform:scale(.98); } .ds-btn-wa:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Level Chip",
+      "kind": "chip",
+      "refersTo": "chip-level-rojo",
+      "description": "Chip sólido de nivel, siempre con el nombre; variantes verde, amarilla, naranja, roja.",
+      "html": "<span class=\"ds-chip ds-lv-verde\">Alerta verde</span> <span class=\"ds-chip ds-lv-amarillo\">Alerta amarilla</span> <span class=\"ds-chip ds-lv-naranja\">Alerta naranja</span> <span class=\"ds-chip ds-lv-rojo\">Alerta roja</span>",
+      "css": ".ds-chip { display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; font:700 13px/1 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; white-space:nowrap; } .ds-lv-verde { background:#15803d; color:#fff; } .ds-lv-amarillo { background:#facc15; color:#422006; } .ds-lv-naranja { background:#c2410c; color:#fff; } .ds-lv-rojo { background:#dc2626; color:#fff; }"
+    },
+    {
+      "name": "Weather Card",
+      "kind": "custom",
+      "refersTo": "weather-card-rojo",
+      "description": "Componente firma: titular de nivel y chip primero, luego el tiempo; en rojo incluye la llamada al 911.",
+      "html": "<article class=\"ds-wx\"><div class=\"ds-wx-head\"><h2 class=\"ds-wx-level\">Desbordamiento del río Babahoyo</h2><span class=\"ds-wx-chip\">Alerta roja</span></div><p class=\"ds-wx-src\">Babahoyo · aviso de los coordinadores</p><div class=\"ds-wx-main\"><svg viewBox=\"0 0 64 64\" width=\"52\" height=\"52\"><path d=\"M20 40a10 10 0 0 1 1-20 14 14 0 0 1 26 4 8 8 0 0 1-1 16z\" fill=\"#64748B\"/><path d=\"M24 46l-2 6M32 46l-2 6M40 46l-2 6\" stroke=\"#3B82F6\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg><span class=\"ds-wx-temp\">25°</span><span class=\"ds-wx-cond\">Chubascos ligeros</span></div><p class=\"ds-wx-detail\">Próximas 24 h: 30,4 mm · máx. 8,3 mm/h</p><a class=\"ds-wx-call\" href=\"tel:911\">Llamar al 911</a><p class=\"ds-wx-meta\">Actualizado a las 01:31 · Pronóstico automático, no oficial</p></article>",
+      "css": ".ds-wx { display:grid; gap:10px; padding:16px; border-radius:16px; background:#fef2f2; box-shadow:0 1px 2px rgb(17 24 39 / .05), 0 4px 14px rgb(17 24 39 / .06); font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; color:#111827; --wx-ink:#7f1d1d; } .ds-wx-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; } .ds-wx-level { margin:0; font-size:22px; line-height:1.2; font-weight:700; letter-spacing:-.01em; color:var(--wx-ink); } .ds-wx-chip { flex:none; display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; background:#dc2626; color:#fff; font-size:13px; font-weight:700; } .ds-wx-src { margin:-4px 0 0; font-size:14px; font-weight:600; color:color-mix(in srgb, var(--wx-ink) 85%, transparent); } .ds-wx-main { display:flex; align-items:center; gap:12px; padding-top:10px; border-top:1px solid color-mix(in srgb, var(--wx-ink) 14%, transparent); } .ds-wx-temp { font-size:44px; line-height:1; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; } .ds-wx-cond { font-size:16px; font-weight:600; } .ds-wx-detail { margin:0; font-size:14px; color:color-mix(in srgb, var(--wx-ink) 88%, transparent); } .ds-wx-meta { margin:0; font-size:13px; color:color-mix(in srgb, var(--wx-ink) 72%, transparent); } .ds-wx-call { justify-self:start; display:inline-flex; align-items:center; min-height:48px; padding:0 18px; border-radius:12px; background:#dc2626; color:#fff; font-weight:600; text-decoration:none; } .ds-wx-call:hover { background:#b91c1c; } .ds-wx-call:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Action Tile",
+      "kind": "card",
+      "refersTo": "action-tile-primary",
+      "description": "Cuadrícula 2x2 del inicio; la primera ('Pedir ayuda') en azul.",
+      "html": "<div class=\"ds-actions\"><a class=\"ds-action ds-action-primary\" href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 5v14M5 12h14\"/></svg><span><b>Pedir ayuda</b><small>Agua, comida, abrigo, medicinas</small></span></a><a class=\"ds-action\" href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z\"/></svg><span><b>Quiero donar</b><small>Mira lo que se necesita</small></span></a></div>",
+      "css": ".ds-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; } .ds-action { display:flex; flex-direction:column; justify-content:space-between; gap:12px; min-height:112px; padding:16px; border-radius:16px; background:#fff; color:#111827; text-decoration:none; box-shadow:0 1px 2px rgb(17 24 39 / .05), 0 4px 14px rgb(17 24 39 / .06); transition:transform .15s cubic-bezier(.16,1,.3,1), box-shadow .15s; } .ds-action:hover { box-shadow:0 8px 28px rgb(17 24 39 / .14); } .ds-action:active { transform:scale(.98); } .ds-action:focus-visible { outline:3px solid #2563eb; outline-offset:2px; } .ds-action svg { width:28px; height:28px; fill:none; stroke:#1d4ed8; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; } .ds-action b { display:block; font-size:16px; } .ds-action small { font-size:13px; color:#6b7280; } .ds-action-primary { background:#2563eb; color:#fff; } .ds-action-primary svg { stroke:#fff; } .ds-action-primary small { color:#dbeafe; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de 48px, 16px de texto; foco azul con halo.",
+      "html": "<label class=\"ds-field\"><span>Código de entrega</span><input class=\"ds-input\" placeholder=\"ENT-XXXXXX\" /></label>",
+      "css": ".ds-field { display:grid; gap:6px; font:600 15px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; color:#111827; } .ds-input { width:100%; min-height:48px; border:1px solid #d1d5db; border-radius:12px; background:#fff; padding:10px 14px; font:400 16px/1.5 inherit; color:#111827; } .ds-input:hover { border-color:#6b7280; } .ds-input:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 3px #dbeafe; } .ds-input[aria-invalid=\"true\"] { border-color:#b91c1c; }"
+    },
+    {
+      "name": "Choice Pill",
+      "kind": "chip",
+      "refersTo": "choice-pill",
+      "description": "Opción seleccionable de 44px; seleccionada en azul de acción.",
+      "html": "<div class=\"ds-choices\"><label class=\"ds-choice\"><input type=\"radio\" name=\"k\" checked /><span>Agua</span></label><label class=\"ds-choice\"><input type=\"radio\" name=\"k\" /><span>Alimentos</span></label></div>",
+      "css": ".ds-choices { display:flex; flex-wrap:wrap; gap:8px; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; } .ds-choice { position:relative; } .ds-choice input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; } .ds-choice span { display:inline-flex; align-items:center; min-height:44px; padding:0 14px; border-radius:999px; border:1px solid #d1d5db; background:#fff; color:#111827; font-size:15px; font-weight:500; } .ds-choice span:hover { border-color:#6b7280; } .ds-choice input:checked + span { background:#2563eb; border-color:#2563eb; color:#fff; font-weight:600; } .ds-choice input:focus-visible + span { outline:3px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Bottom Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Navegación inferior en el celular (por debajo de 900px); activa en azul.",
+      "html": "<nav class=\"ds-tabbar\"><a href=\"#\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z\"/></svg>Inicio</a><a href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M7 16a5 5 0 0 1 .5-10 6 6 0 0 1 11 2 4 4 0 0 1-.5 8z\"/></svg>Lluvia</a><a href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M6 3h12v18H6zM9 8h6M9 12h6M9 16h4\"/></svg>Pedidos</a><a href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z\"/></svg>Donar</a><a href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14\"/></svg>Mapa</a></nav>",
+      "css": ".ds-tabbar { display:grid; grid-template-columns:repeat(5,1fr); background:#fff; border-top:1px solid #e5e7eb; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; } .ds-tabbar a { min-height:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; color:#6b7280; text-decoration:none; } .ds-tabbar a:hover { color:#374151; } .ds-tabbar a:focus-visible { outline:3px solid #2563eb; outline-offset:-3px; } .ds-tabbar svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } .ds-tabbar a[aria-current=\"page\"] { color:#1d4ed8; font-weight:700; } .ds-tabbar a[aria-current=\"page\"] svg { stroke-width:2.2; }"
+    },
+    {
+      "name": "Offline Banner",
+      "kind": "custom",
+      "description": "Franja neutra sin señal; nunca amarilla ni rosa.",
+      "html": "<div class=\"ds-offline\">Sin señal. Mostramos los últimos datos guardados.</div>",
+      "css": ".ds-offline { background:#f9fafb; color:#374151; font:600 14px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; text-align:center; padding:8px 16px; border-bottom:1px solid #e5e7eb; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El pronóstico que avisa",
+    "overview": "Alertas Lluvias se ve y se toca como una app del clima de primera línea (la vara son las apps del clima de Google y de iPhone): fondo gris frío, tarjetas blancas de esquinas suaves, un solo azul de acción, íconos de trazo y números tabulares. La diferencia está en el orden de lectura: la tarjeta del tiempo dice primero el nivel de peligro de tu zona, en palabras y en color, y solo después la temperatura. El clima es el contexto; el peligro y la acción que sigue son el mensaje.\n\nEl sistema está hecho para la peor pantalla y la peor conexión: tipografía del sistema (ninguna fuente web que descargar), objetivos táctiles de 44 a 48 px, contraste AA en claro y en oscuro, y un tema oscuro equivalente para la noche y los cortes de luz. Rechaza el panel de emergencia gris con una alerta roja suelta, que asusta sin orientar, y rechaza el rosa de peligro o el amarillo de advertencia para cosas que no son riesgo (errores de carga, falta de señal).",
+    "keyCharacteristics": [
+      "El nivel de peligro manda: titular de nivel y chip sólido antes que la temperatura.",
+      "Un solo azul de acción (#2563eb) para botones primarios, selección, enlaces y foco.",
+      "Los cuatro colores de nivel son exclusivos del riesgo.",
+      "Tarjetas blancas sobre gris frío, con sombra ambiental suave; claro y oscuro por `prefers-color-scheme`.",
+      "Tipografía del sistema con números tabulares; íconos SVG de trazo uniforme.",
+      "Mobile-first a 390 px; a partir de 900 px, navegación superior y dos columnas."
+    ],
+    "rules": [
+      { "name": "The Risk-Only Rule", "section": "colors", "body": "Verde, amarilla, naranja y roja significan nivel de riesgo y nada más. Los puntos del mapa usan azul, violeta, pizarra y cian; los errores de carga y el aviso sin señal son superficies neutras (blanco o tarjeta hundida con filete), nunca rosa de peligro ni amarillo de advertencia." },
+      { "name": "The Tinted Secondary Rule", "section": "colors", "body": "Sobre una tarjeta teñida por el nivel, el texto secundario se tiñe con el tono del nivel (`color-mix` del `-text` del nivel al 72-88 %), no gris; con `@supports not (color-mix)` vuelve a los grises de tinta pizarra y apagada." },
+      { "name": "The One Blue Rule", "section": "colors", "body": "Hay un solo azul de acción. Si algo se puede tocar y es la acción principal, es #2563eb con texto blanco en los dos temas." },
+      { "name": "The Danger-First Order Rule", "section": "layout", "body": "En el celular el inicio va en este orden de DOM: tarjeta del tiempo, acciones 2×2, próximas horas, alertas, consejos, puntos cercanos. Al cambiar de punto de corte se reubican los nodos (no se reordenan con CSS), para que el orden de foco y de lectura coincida con el visual." },
+      { "name": "The Thumb Rule", "section": "layout", "body": "Ningún objetivo táctil mide menos de 44px; los botones y campos estándar miden 48px." }
+    ],
+    "dos": [
+      "Do abrir la tarjeta del tiempo con el titular de nivel (22px/700 en el tono del nivel) y el chip sólido con su nombre; la temperatura de 44px va después.",
+      "Do usar el título de la alerta de los coordinadores como titular cuando esa alerta subió el nivel, y repetir ese mismo titular en el texto para WhatsApp.",
+      "Do poner el botón \"Llamar al 911\" (rojo #dc2626, texto blanco) dentro de la tarjeta del tiempo en nivel rojo.",
+      "Do mantener el orden de DOM del inicio igual al visual en cada punto de corte (900px), reubicando nodos en vez de reordenar con CSS.",
+      "Do usar texto blanco sobre #2563eb en los dos temas, #0f7a40 para WhatsApp y #b91c1c para el aviso emergente de error.",
+      "Do teñir el texto secundario de las tarjetas de nivel con `color-mix` y dejar el respaldo gris en `@supports not`.",
+      "Do escribir en \"nosotros\" y tutear al lector, en español sencillo de Ecuador; nombrar los estados públicos de entrega Registrada, En camino, Entregada, Cancelada.",
+      "Do mantener todos los objetivos táctiles en 44px o más (48px por defecto) y los campos en 16px.",
+      "Do ofrecer siempre el tema oscuro equivalente desde los mismos tokens."
+    ],
+    "donts": [
+      "Don't usar verde, amarillo, naranja o rojo de nivel para tipos de punto, errores, falta de señal o decoración.",
+      "Don't pintar un error de carga o el aviso sin señal con rosa de peligro o amarillo de advertencia: son superficies neutras.",
+      "Don't titular \"Lluvia intensa\" cuando la causa es otra (por ejemplo, el desborde de un río).",
+      "Don't mostrar nombres, teléfonos ni coordenadas exactas en pantallas públicas; las ubicaciones de pedidos son aproximadas (~1 km).",
+      "Don't dejar que el service worker guarde respuestas marcadas con `X-Private: 1`.",
+      "Don't cargar fuentes web ni íconos como glifos de fuente; los íconos son SVG de trazo.",
+      "Don't introducir un segundo color de acción ni texto gris sobre fondos teñidos por el nivel.",
+      "Don't presentar el pronóstico como oficial; siempre \"Pronóstico automático, no oficial\" con remisión a INAMHI y Gestión de Riesgos."
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+# Finales de línea LF en el repositorio (Docker, Cloudflare y Vercel corren en Linux).
+* text=auto eol=lf
+*.png binary
+*.ico binary

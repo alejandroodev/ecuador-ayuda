@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Alertas Lluvias</title>
+    <meta name="description" content="Alerta de lluvia para tu ubicación, pedidos de ayuda, donaciones y seguimiento de entregas." />
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Saltar al contenido</a>
+    <header class="topbar">
+      <div class="topbar-in">
+        <a class="brand" href="#/" aria-label="Alertas Lluvias, inicio">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2563EB"/><path d="M16 6.5c3.6 4.6 6.5 8.4 6.5 12a6.5 6.5 0 0 1-13 0c0-3.6 2.9-7.4 6.5-12z" fill="#fff"/></svg>
+          <span>Alertas Lluvias</span>
+        </a>
+        <nav class="topnav" aria-label="Secciones">
+          <a href="#/" data-nav="inicio">Inicio</a>
+          <a href="#/lluvia" data-nav="lluvia">Lluvia</a>
+          <a href="#/pedidos" data-nav="pedidos">Pedidos</a>
+          <a href="#/donar" data-nav="donar">Donar</a>
+          <a href="#/mapa" data-nav="mapa">Mapa</a>
+          <a href="#/seguimiento" data-nav="seguimiento">Seguimiento</a>
+        </nav>
+        <button class="loc-btn" id="loc-btn" type="button" aria-label="Cambiar ubicación"></button>
+      </div>
+    </header>
+    <div id="offline" class="offline" hidden>Sin señal. Mostramos los últimos datos guardados.</div>
+    <main id="main" tabindex="-1"></main>
+    <footer class="foot" id="foot"></footer>
+    <nav class="tabbar" aria-label="Secciones principales">
+      <a href="#/" data-nav="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg><span>Inicio</span></a>
+      <a href="#/lluvia" data-nav="lluvia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 15.5a4.5 4.5 0 1 1 1.2-8.8A5.5 5.5 0 0 1 19 8.8a3.4 3.4 0 0 1-.6 6.7z"/><path d="m9 18.5-1 2M13 18.5l-1 2M17 18.5l-1 2"/></svg><span>Lluvia</span></a>
+      <a href="#/pedidos" data-nav="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Pedidos</span></a>
+      <a href="#/donar" data-nav="donar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></svg><span>Donar</span></a>
+      <a href="#/mapa" data-nav="mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg><span>Mapa</span></a>
+    </nav>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
