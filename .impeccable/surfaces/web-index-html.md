@@ -5,7 +5,7 @@ primary_target: "web/index.html"
 related_targets: ["web/src"]
 ---
 
-# Superficie: aplicación web Alertas Lluvias (todas las pantallas públicas y el panel)
+# Superficie: aplicación web Ecuador Ayuda (todas las pantallas públicas y el panel)
 
 - Alcance: `web/` completo. Inicio, Lluvia, Pedidos, Donar, Mapa, Seguimiento y Panel de coordinación.
 - Modo: Operate.
@@ -34,7 +34,7 @@ OWN-WORLD:
 STORY: El visitante abre la app y ve su ubicación, el nivel, la temperatura y la lluvia de las próximas horas. Lee qué hacer ahora y, con un toque, pide ayuda, encuentra el albergue más cercano, dona o sigue una entrega. Los coordinadores entran al Panel desde el pie de página.
 
 FIRST VIEWPORT:
-- Encabezado blanco con "Alertas Lluvias" y la ubicación a la derecha.
+- Encabezado blanco con "Ecuador Ayuda" y la ubicación a la derecha.
 - Tarjeta del tiempo: ícono grande, temperatura de 44 px, condición, mm de hoy y chip de nivel.
 - Tira horizontal de horas (hora, ícono, mm), desplazable, marcada desde "Ahora".
 - Cuadrícula de 2×2 con Pedir ayuda, Donar, Mapa y Seguimiento.

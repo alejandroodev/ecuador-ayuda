@@ -1,5 +1,5 @@
 # Cloudflare Workers + D1. Guía completa en README.md ("Desplegar en Cloudflare").
-name = "alertas-lluvias"
+name = "ecuador-ayuda"
 main = "src/entries/cloudflare.ts"
 compatibility_date = "2026-11-01"
 minify = true
@@ -11,8 +11,8 @@ binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "alertas-lluvias"
-# Reemplaza por el id que muestra: npx wrangler d1 create alertas-lluvias
+database_name = "ecuador-ayuda"
+# Reemplaza por el id que muestra: npx wrangler d1 create ecuador-ayuda
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations/sqlite"
 
@@ -20,7 +20,7 @@ migrations_dir = "migrations/sqlite"
 # Los secretos (JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, TURNSTILE_SECRET) van con:
 #   npx wrangler secret put JWT_SECRET
 [vars]
-APP_NAME = "Alertas Lluvias"
+APP_NAME = "Ecuador Ayuda"
 REGION_NAME = ""
 OFFICIAL_ALERTS_NAME = "INAMHI y la Secretaría de Gestión de Riesgos"
 OFFICIAL_ALERTS_URL = "https://www.inamhi.gob.ec"

@@ -57,7 +57,7 @@ export async function render() {
     if (a.dataset.nav === found.route.nav) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  document.title = found.route.title ? `${found.route.title} · Alertas Lluvias` : 'Alertas Lluvias';
+  document.title = found.route.title ? `${found.route.title} · Ecuador Ayuda` : 'Ecuador Ayuda · Coordinación de ayuda humanitaria';
 
   const main = document.getElementById('main')!;
   const root = document.createElement('div');

@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "alertas-lluvias",
+      "name": "ecuador-ayuda",
       "runtimeExecutable": "node",
       "runtimeArgs": ["dist-server/index.mjs"],
       "port": 8787

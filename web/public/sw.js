@@ -1,4 +1,4 @@
-// Service worker de Alertas Lluvias: la página abre sin señal con los últimos datos guardados.
+// Service worker de Ecuador Ayuda: la página abre sin señal con los últimos datos guardados.
 // Nunca guarda respuestas con datos privados: las que llegan con sesión traen "X-Private: 1"
 // (pedidos y ofertas con contactos para los coordinadores), y entregas, usuarios y sesión no se guardan.
 const VERSION = 'al-v2';

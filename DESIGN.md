@@ -1,5 +1,5 @@
 ---
-name: Alertas Lluvias
+name: Ecuador Ayuda
 description: App del clima para la temporada de lluvias en Ecuador que dice primero el peligro de tu zona y lleva a una acción.
 colors:
   mist-gray: "#f3f4f6"
@@ -237,13 +237,13 @@ components:
     height: "60px"
 ---
 
-# Design System: Alertas Lluvias
+# Design System: Ecuador Ayuda
 
 ## Overview
 
 **Creative North Star: "El pronóstico que avisa"**
 
-Alertas Lluvias se ve y se toca como una app del clima de primera línea (la vara son las apps del clima de Google y de iPhone): fondo gris frío, tarjetas blancas de esquinas suaves, un solo azul de acción, íconos de trazo y números tabulares. La diferencia está en el orden de lectura: la tarjeta del tiempo dice primero el nivel de peligro de tu zona, en palabras y en color, y solo después la temperatura. El clima es el contexto; el peligro y la acción que sigue son el mensaje.
+Ecuador Ayuda se ve y se toca como una app del clima de primera línea (la vara son las apps del clima de Google y de iPhone): fondo gris frío, tarjetas blancas de esquinas suaves, un solo azul de acción, íconos de trazo y números tabulares. La diferencia está en el orden de lectura: la tarjeta del tiempo dice primero el nivel de peligro de tu zona, en palabras y en color, y solo después la temperatura. El clima es el contexto; el peligro y la acción que sigue son el mensaje.
 
 El sistema está hecho para la peor pantalla y la peor conexión: tipografía del sistema (ninguna fuente web que descargar), objetivos táctiles de 44 a 48 px, contraste AA en claro y en oscuro, y un tema oscuro equivalente para la noche y los cortes de luz. Rechaza el panel de emergencia gris con una alerta roja suelta, que asusta sin orientar, y rechaza el rosa de peligro o el amarillo de advertencia para cosas que no son riesgo (errores de carga, falta de señal).
 

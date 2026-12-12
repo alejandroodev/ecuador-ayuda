@@ -55,5 +55,5 @@ if (existsSync(distDir)) {
 const port = Number(process.env.PORT ?? 8787);
 const hostname = process.env.HOST ?? '0.0.0.0';
 serve({ fetch: app.fetch, port, hostname }, () => {
-  console.log(`Alertas Lluvias escuchando en http://localhost:${port} (base de datos: ${db.dialect})`);
+  console.log(`Ecuador Ayuda escuchando en http://localhost:${port} (base de datos: ${db.dialect})`);
 });

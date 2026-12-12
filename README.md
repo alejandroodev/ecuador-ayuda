@@ -1,6 +1,6 @@
-# Alertas Lluvias
+# Ecuador Ayuda
 
-Página para la temporada de lluvias en Ecuador:
+**Coordinación de ayuda humanitaria en Ecuador.** Una página para la temporada de lluvias que une a quien necesita ayuda, a quien puede donar y a quien coordina las entregas:
 
 - **Peligro de lluvia en tu zona**: nivel verde, amarillo, naranja o rojo según el pronóstico de las próximas 24 horas en la ubicación de cada visitante (GPS o búsqueda de ciudad), con recomendaciones de qué hacer.
 - **Avisos de los coordinadores**: alertas de lluvia o avisos de ayuda para una zona. Si son más graves que el pronóstico, suben el nivel.
@@ -57,7 +57,7 @@ Todo corre en Cloudflare: la página, la API y la base de datos D1. El plan grat
 1. Inicia sesión: `npx wrangler login`
 2. Crea la base de datos:
    ```bash
-   npx wrangler d1 create alertas-lluvias
+   npx wrangler d1 create ecuador-ayuda
    ```
    Copia el `database_id` que aparece y pégalo en `wrangler.toml` (reemplaza `00000000-…`).
 3. Crea las tablas: `npm run cf:migrate`

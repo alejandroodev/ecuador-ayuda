@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-12T12:00:00-05:00",
-  "title": "Design System: Alertas Lluvias",
+  "title": "Design System: Ecuador Ayuda",
   "extensions": {
     "colorMeta": {
       "mist-gray": { "role": "neutral", "displayName": "Gris niebla", "canonical": "#f3f4f6", "dark": "#0b1220", "cssVar": "--bg", "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#6b7280", "#d1d5db", "#e5e7eb", "#f3f4f6"] },
@@ -178,7 +178,7 @@
   ],
   "narrative": {
     "northStar": "El pronóstico que avisa",
-    "overview": "Alertas Lluvias se ve y se toca como una app del clima de primera línea (la vara son las apps del clima de Google y de iPhone): fondo gris frío, tarjetas blancas de esquinas suaves, un solo azul de acción, íconos de trazo y números tabulares. La diferencia está en el orden de lectura: la tarjeta del tiempo dice primero el nivel de peligro de tu zona, en palabras y en color, y solo después la temperatura. El clima es el contexto; el peligro y la acción que sigue son el mensaje.\n\nEl sistema está hecho para la peor pantalla y la peor conexión: tipografía del sistema (ninguna fuente web que descargar), objetivos táctiles de 44 a 48 px, contraste AA en claro y en oscuro, y un tema oscuro equivalente para la noche y los cortes de luz. Rechaza el panel de emergencia gris con una alerta roja suelta, que asusta sin orientar, y rechaza el rosa de peligro o el amarillo de advertencia para cosas que no son riesgo (errores de carga, falta de señal).",
+    "overview": "Ecuador Ayuda se ve y se toca como una app del clima de primera línea (la vara son las apps del clima de Google y de iPhone): fondo gris frío, tarjetas blancas de esquinas suaves, un solo azul de acción, íconos de trazo y números tabulares. La diferencia está en el orden de lectura: la tarjeta del tiempo dice primero el nivel de peligro de tu zona, en palabras y en color, y solo después la temperatura. El clima es el contexto; el peligro y la acción que sigue son el mensaje.\n\nEl sistema está hecho para la peor pantalla y la peor conexión: tipografía del sistema (ninguna fuente web que descargar), objetivos táctiles de 44 a 48 px, contraste AA en claro y en oscuro, y un tema oscuro equivalente para la noche y los cortes de luz. Rechaza el panel de emergencia gris con una alerta roja suelta, que asusta sin orientar, y rechaza el rosa de peligro o el amarillo de advertencia para cosas que no son riesgo (errores de carga, falta de señal).",
     "keyCharacteristics": [
       "El nivel de peligro manda: titular de nivel y chip sólido antes que la temperatura.",
       "Un solo azul de acción (#2563eb) para botones primarios, selección, enlaces y foco.",

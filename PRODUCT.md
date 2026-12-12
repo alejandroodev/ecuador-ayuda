@@ -53,7 +53,7 @@ Une el aviso del clima con la logística de la ayuda en la misma página. La ale
 
 ## Brand Commitments
 
-- Nombre de trabajo: "Alertas Lluvias". No hay logo, colores ni tipografías previos: se crea una identidad propia.
+- Nombre: "Ecuador Ayuda", con el subtítulo "Coordinación de ayuda humanitaria" (antes "Alertas Lluvias"). Se evita "Nacional" u otras palabras que hagan pensar en una página oficial del Gobierno. No hay logo, colores ni tipografías previos: se crea una identidad propia.
 - El tono es claro, directo y en español de Ecuador, con tuteo, sin alarmismo ni tecnicismos.
 - **Preferencia de estilo (elegida por el usuario, 2026-12-12)**: el estándar de las apps de servicios y del clima, hecho con calidad, sin rarezas. La vara de calidad son las apps del clima de Google y de iPhone.
 

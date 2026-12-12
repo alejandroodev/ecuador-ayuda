@@ -1,5 +1,5 @@
 {
-  "name": "alertas-lluvias",
+  "name": "ecuador-ayuda",
   "version": "1.0.0",
   "private": true,
   "description": "Coordinación de donaciones, avisos de ayuda y alertas de lluvia. Despliega en Cloudflare (D1), Vercel + Supabase o en una máquina propia.",
@@ -20,8 +20,8 @@
     "icons": "node scripts/make-icons.mjs",
     "migrate:pg": "tsx scripts/migrate-pg.ts",
     "cf:dev": "npm run build:web && wrangler dev",
-    "cf:migrate:local": "wrangler d1 migrations apply alertas-lluvias --local",
-    "cf:migrate": "wrangler d1 migrations apply alertas-lluvias --remote",
+    "cf:migrate:local": "wrangler d1 migrations apply ecuador-ayuda --local",
+    "cf:migrate": "wrangler d1 migrations apply ecuador-ayuda --remote",
     "deploy:cf": "npm run build:web && wrangler deploy"
   },
   "dependencies": {

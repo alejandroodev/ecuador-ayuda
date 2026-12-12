@@ -1,7 +1,7 @@
 {
-  "name": "Alertas Lluvias",
-  "short_name": "Alertas Lluvias",
-  "description": "Alerta de lluvia para tu ubicación, pedidos de ayuda, donaciones y seguimiento de entregas.",
+  "name": "Ecuador Ayuda",
+  "short_name": "Ecuador Ayuda",
+  "description": "Coordinación de ayuda humanitaria en Ecuador: alerta de lluvia para tu zona, pedidos de ayuda, donaciones y seguimiento de entregas.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "/#/",

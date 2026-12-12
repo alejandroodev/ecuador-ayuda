@@ -46,7 +46,7 @@ export function configFromEnv(env: EnvLike): AppConfig {
     pbkdf2Iterations: Math.min(100_000, Math.max(10_000, num(env, 'PBKDF2_ITERATIONS', 100_000) ?? 100_000)),
     turnstileSecret: str(env, 'TURNSTILE_SECRET'),
     public: {
-      appName: str(env, 'APP_NAME', 'Alertas Lluvias'),
+      appName: str(env, 'APP_NAME', 'Ecuador Ayuda'),
       regionName: str(env, 'REGION_NAME'),
       officialAlertsName: str(env, 'OFFICIAL_ALERTS_NAME', 'INAMHI y la Secretaría de Gestión de Riesgos'),
       officialAlertsUrl: str(env, 'OFFICIAL_ALERTS_URL', 'https://www.inamhi.gob.ec'),

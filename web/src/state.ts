@@ -16,7 +16,7 @@ const LOC_KEY = 'al.location';
 const listeners = new Map<EventName, Set<() => void>>();
 
 export const DEFAULT_CONFIG: PublicConfig = {
-  appName: 'Alertas Lluvias',
+  appName: 'Ecuador Ayuda',
   regionName: '',
   officialAlertsName: 'INAMHI y la Secretaría de Gestión de Riesgos',
   officialAlertsUrl: 'https://www.inamhi.gob.ec',
