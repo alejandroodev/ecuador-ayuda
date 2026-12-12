@@ -398,6 +398,8 @@ Lo opcional de un formulario (descripción, mensaje, fechas, indicaciones) va pl
 ### States
 - **Sin señal**: franja en lavado de precaución: "Sin señal. Mostramos los últimos datos guardados…".
 - **Error de carga**: caja blanca con filete fuerte, título en tinta noche y botón para reintentar.
+- **Borrador recuperado**: aviso neutro arriba del formulario, «Seguimos donde te quedaste (hace 5 min)», con «Empezar de cero» a la derecha. Publicar y ofrecer guardan lo escrito en el teléfono mientras se llena.
+- **Señal lenta al enviar**: si no llega respuesta en 30 s, el error dice «La señal está muy lenta y no llegó respuesta. Vuelve a tocar el botón: no se enviará dos veces.» Cada envío lleva su clave y el servidor no repite la acción.
 - **Vacío**: centrado, ícono de 44px, título 17px (no es encabezado) y texto de 42ch.
 - **Carga**: esqueletos con brillo de tarjeta hundida a filete. Antes de que cargue la página, el corazón del logo (ver Brand).
 

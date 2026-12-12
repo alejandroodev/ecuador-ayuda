@@ -10,6 +10,7 @@ import type { FileStore } from './files/store.js';
 import { loadSessionUser } from './auth.js';
 import { readTokens } from './access.js';
 import { nowIso } from './http.js';
+import { idempotency } from './idempotency.js';
 import { authRoutes } from './routes/auth.js';
 import { needRoutes, donationRoutes } from './routes/publications.js';
 import { commitmentRoutes } from './routes/commitments.js';
@@ -54,6 +55,8 @@ export function createApp(resolve: DepsResolver) {
     // Con sesión o enlaces de gestión, la respuesta puede traer datos privados: el service worker no la guarda.
     if (c.get('user') || readTokens(c).length) c.header('X-Private', '1');
   });
+  // Reintentos con la misma clave (mala señal) devuelven la respuesta guardada en vez de repetir la acción.
+  app.use('/api/*', idempotency());
 
   const api = new Hono<AppEnv>();
 

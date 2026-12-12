@@ -517,6 +517,10 @@ details.more > summary .hint { color: var(--ink-3); }
 .notice { font-size: 14px; color: var(--ink-2); display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .notice svg { width: 18px; height: 18px; flex: none; margin-top: 2px; stroke: currentColor; fill: none; stroke-width: 2; }
 .notice.warn { background: var(--warn-soft); color: var(--warn-text); border-color: transparent; }
+/* Borrador recuperado: el aviso y, al lado, "Empezar de cero". */
+.draft-note { align-items: center; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+.draft-note > span { flex: 1 1 200px; }
+.draft-note .btn { margin-left: auto; }
 .notice-card { background: var(--warn-soft); color: var(--warn-text); display: grid; gap: 6px; }
 .notice-card .muted { color: inherit; opacity: 0.85; }
 .confirm-card { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }

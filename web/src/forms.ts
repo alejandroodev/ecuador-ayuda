@@ -5,7 +5,7 @@ import { PROVINCES, getProvince } from '../../src/shared/territory';
 import { html, mount, on, $, $$, toast, busy, isoToDate, localToIso, type Html } from './dom';
 import { icon } from './icons';
 import { getGpsPosition } from './location';
-import { api, type Catalog } from './api';
+import { api, newSendKey, type Catalog } from './api';
 import { state, whenConfigLoaded } from './state';
 
 export function readForm(form: HTMLFormElement): Record<string, string> {
@@ -278,7 +278,23 @@ export function itemsEditor(
     return out;
   }
 
-  return { read, destroy: () => offs.forEach((o) => o()) };
+  /** Las filas tal como están, aunque estén incompletas (para guardar el borrador). */
+  function snapshot(): Partial<ItemDraft>[] {
+    return $$('[data-item]', list).map((li) => {
+      const product = $<HTMLSelectElement>('select[name=product]', li)!.value;
+      const qty = Number($<HTMLInputElement>('input[name=qty]', li)!.value) || undefined;
+      const unit = $<HTMLSelectElement>('select[name=unit]', li)!.value;
+      const expiryField = $('[data-expiry]', li);
+      const expires = expiryField && !expiryField.hidden ? ($<HTMLInputElement>('input[name=expires_at]', li)?.value ?? '') : '';
+      const base = { unit, qty, expires_at: expires ? localToIso(expires) : null };
+      if (product === OTHER) {
+        return { ...base, product_id: null, label: $<HTMLInputElement>('input[name=label]', li)!.value, category: $<HTMLSelectElement>('select[name=category]', li)!.value };
+      }
+      return { ...base, product_id: product || null };
+    });
+  }
+
+  return { read, snapshot, destroy: () => offs.forEach((o) => o()) };
 }
 
 // ---------- Fotos ----------
@@ -446,6 +462,8 @@ export function photoPicker(container: HTMLElement, max: number, label = 'Agrega
  * Sube fotos una por una (cada una con su miniatura, en una sola petición).
  * Devuelve las que no se pudieron subir, para ofrecer reintentarlas sin volver a elegirlas.
  */
+const photoKeys = new WeakMap<Blob, string>();
+
 export async function uploadPhotos(entity: 'need' | 'donation' | 'delivery', id: string, photos: PreparedPhoto[]): Promise<PreparedPhoto[]> {
   const failed: PreparedPhoto[] = [];
   let lastError = '';
@@ -455,7 +473,9 @@ export async function uploadPhotos(entity: 'need' | 'donation' | 'delivery', id:
     form.append('foto', p.photo, `foto.${ext(p.photo)}`);
     if (p.thumb) form.append('miniatura', p.thumb, `miniatura.${ext(p.thumb)}`);
     try {
-      await api.upload(`/files?entity_type=${entity}&entity_id=${encodeURIComponent(id)}`, form);
+      // Cada foto conserva su clave entre reintentos: si la respuesta se perdió, no se sube dos veces.
+      if (!photoKeys.has(p.photo)) photoKeys.set(p.photo, newSendKey());
+      await api.upload(`/files?entity_type=${entity}&entity_id=${encodeURIComponent(id)}`, form, { key: photoKeys.get(p.photo) });
     } catch (err) {
       failed.push(p);
       lastError = (err as Error).message;

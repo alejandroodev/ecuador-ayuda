@@ -28,6 +28,7 @@ interface CallOpts {
   tokens?: string[];
   raw?: { type: string; data: Uint8Array };
   form?: FormData;
+  headers?: Record<string, string>;
 }
 
 const needBody = (over: Record<string, unknown> = {}) => ({
@@ -104,6 +105,7 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
         headers.cookie = ck;
       }
       if (opts.tokens?.length) headers['x-manage-token'] = opts.tokens.join(',');
+      Object.assign(headers, opts.headers);
       const res = await app.request(`http://localhost${path}`, { method, headers, body: payload });
       const type = res.headers.get('content-type') ?? '';
       const data: Json = type.includes('application/json') ? await res.json() : null;
@@ -726,6 +728,29 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
       expect(summary.hidden).toBeGreaterThanOrEqual(2);
       const audit = await expectCall(200, 'GET', '/api/admin/audit', undefined, { as: 'admin' });
       expect(audit.items.some((a: Json) => a.action === 'Contraseña restablecida')).toBe(true);
+    });
+
+    it('reintentar con la misma clave de envío no duplica (mala señal)', async () => {
+      const key = { 'idempotency-key': 'prueba-envio-0123456789abcdef' };
+      const body = needBody({ title: 'Necesidad enviada dos veces' });
+      const first = await expectCall(201, 'POST', '/api/needs', body, { headers: key });
+      // La respuesta se perdió: el teléfono reintenta con la misma clave y recibe lo mismo, enlace incluido.
+      const again = await call('POST', '/api/needs', body, { headers: key });
+      expect(again.status).toBe(201);
+      expect(again.res.headers.get('idempotent-replayed')).toBe('true');
+      expect(again.data.id).toBe(first.id);
+      expect(again.data.manage_token).toBe(first.manage_token);
+      const list = await expectCall(200, 'GET', '/api/needs?q=enviada%20dos%20veces');
+      expect(list.items).toHaveLength(1);
+      // La misma clave no sirve para otra acción.
+      expect((await call('POST', '/api/donations', donationBody(), { headers: key })).status).toBe(409);
+      // Un envío que falla no deja la clave tomada: se corrige y se reintenta con la misma.
+      const key2 = { 'idempotency-key': 'prueba-envio-fedcba9876543210' };
+      expect((await call('POST', '/api/needs', needBody({ title: 'x' }), { headers: key2 })).status).toBe(400);
+      const fixed = await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Necesidad corregida y enviada' }), { headers: key2 });
+      expect(fixed.id).toBeTruthy();
+      // Una clave mal formada se rechaza.
+      expect((await call('POST', '/api/needs', body, { headers: { 'idempotency-key': 'corta' } })).status).toBe(400);
     });
 
     it('eliminar la cuenta anonimiza los datos personales (LOPDP)', async () => {

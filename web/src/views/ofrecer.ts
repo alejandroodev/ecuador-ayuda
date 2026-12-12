@@ -5,7 +5,7 @@ import { DELIVERY_MODES, DELIVERY_MODE_LABELS, MAX_PHOTOS, needsPhoto } from '..
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, html, isoToDate, listen, localToIso, mount, on } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, type PubDetail } from '../api';
+import { api, ApiError, sendKey, type PubDetail } from '../api';
 import { backLink, bindCopy, errorBox, invalidate, manageLinkCard, pageHead, placeOf, processSteps, skeletonRows, unitLabel, urgencyTag } from '../components';
 import {
   bindPlace,
@@ -28,6 +28,8 @@ import {
 } from '../forms';
 import { manageUrl, saveLink } from '../links';
 import { rememberData, rememberOff, savedData } from '../remember';
+import { clearDraft, debounce, draftNotice, loadDraft, readFields, saveDraft, writeFields } from '../drafts';
+import { navigate } from '../router';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
 import type { ViewContext } from '../router';
 
@@ -65,6 +67,8 @@ export async function ofrecerView({ root, params }: ViewContext) {
   const knowsPlace = Boolean(saved.province_code && saved.canton_code);
   const knowsContact = Boolean(contact.contact_name && contact.contact_phone);
   const orgId = saved.org_id && state.orgs.some((o) => o.id === saved.org_id) ? saved.org_id : null;
+  const draftId = `offer.${id}`;
+  const draft = loadDraft(draftId);
 
   mount(
     root,
@@ -72,6 +76,7 @@ export async function ofrecerView({ root, params }: ViewContext) {
       ${pageHead('Ofrecer ayuda', html`Para «${need.title}» · ${placeOf(need)}`)}
       <p class="row-tags">${urgencyTag(need.urgency)}</p>
       <form class="card form form-page" data-offer novalidate>
+        ${draft ? draftNotice(draft) : ''}
         <p class="muted">Quien publicó verá lo que ofreces y aceptará lo que le sirva. Después coordinan la entrega.</p>
         <fieldset class="stack-tight">
           <legend class="group-title">¿Qué puedes dar?</legend>
@@ -248,7 +253,7 @@ export async function ofrecerView({ root, params }: ViewContext) {
           consent: v.consent === 'on',
           turnstile_token: token,
           website: v.website,
-        });
+        }, { key: sendKey(form) });
         const title = `Aporte para: ${need.title}`.slice(0, 120);
         if (r.manage_token) saveLink({ kind: 'donation', id: r.donation_id, token: r.manage_token, title });
         rememberData(
@@ -274,6 +279,9 @@ export async function ofrecerView({ root, params }: ViewContext) {
           failed = await uploadPhotos('donation', r.donation_id, blobs);
         }
         invalidate('stats:');
+        draftStarted = false;
+        saveNow.cancel();
+        clearDraft(draftId);
         mount(
           root,
           html`<div class="card success">
@@ -303,7 +311,50 @@ export async function ofrecerView({ root, params }: ViewContext) {
       }
     }),
   ];
+  // Borrador: cantidades, forma de entrega, lugar, contacto y mensaje, por si se cae la señal.
+  let draftStarted = false;
+  const saveNow = debounce(() => {
+    const lines = Object.fromEntries($$<HTMLInputElement>('input[data-item]', form).map((i) => [i.dataset.item!, i.value]));
+    const fields = readFields(form);
+    if (!Object.values(lines).some((v) => Number(v) > 0) && !fields.message) return;
+    const opened = $$<HTMLElement>('[data-part]', form).filter((p) => !p.hidden).map((p) => p.dataset.part!);
+    saveDraft(draftId, { key: sendKey(form), lines, fields, opened, photos: picker?.blobs().length ?? 0 });
+  });
+  offs.push(
+    listen(form, 'input', () => {
+      draftStarted = true;
+      saveNow();
+    }),
+    listen(form, 'change', (e) => {
+      if (!e.isTrusted) return;
+      draftStarted = true;
+      saveNow();
+    }),
+    on(form, 'click', '[data-fill-all]', () => {
+      draftStarted = true;
+      saveNow();
+    }),
+    on(form, 'click', '[data-draft-clear]', () => {
+      draftStarted = false;
+      saveNow.cancel();
+      clearDraft(draftId);
+      navigate(`/ofrecer/${id}`);
+    }),
+  );
+  if (draft) {
+    for (const part of draft.opened ?? []) reveal(part);
+    writeFields(form, draft.fields);
+    for (const inp of $$<HTMLInputElement>('input[data-item]', form)) {
+      const v = draft.lines?.[inp.dataset.item!];
+      if (v) inp.value = String(Math.min(Number(v), Number(inp.max)));
+    }
+    if (draft.key) form.dataset.sendKey = draft.key;
+    refreshPhotoIntro();
+    draftStarted = true;
+  }
+
   return () => {
+    if (draftStarted) saveNow.flush();
     offs.forEach((o) => o());
     picker?.destroy();
     locOff();

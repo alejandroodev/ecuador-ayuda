@@ -1,7 +1,7 @@
 // "Pedir para mi necesidad": quien gestiona una necesidad pide productos de una donación.
 import { $, $$, busy, html, listen, mount, toast } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, type MyPub, type PubDetail } from '../api';
+import { api, ApiError, sendKey, type MyPub, type PubDetail } from '../api';
 import { backLink, errorBox, pageHead, placeOf, skeletonRows, unitLabel } from '../components';
 import { readForm, selectOptions, showFormError } from '../forms';
 import { navigate, type ViewContext } from '../router';
@@ -94,7 +94,7 @@ export async function pedirView({ root, params }: ViewContext) {
     const btn = $<HTMLButtonElement>('button[type=submit]', form);
     busy(btn);
     try {
-      await api.post('/commitments/request', { need_id: v.need_id, donation_id: id, lines, message: v.message || undefined });
+      await api.post('/commitments/request', { need_id: v.need_id, donation_id: id, lines, message: v.message || undefined }, { key: sendKey(form) });
       toast('Pedido enviado. Te avisamos cuando quien dona responda.');
       navigate(`/gestionar/necesidad/${v.need_id}`);
     } catch (err) {

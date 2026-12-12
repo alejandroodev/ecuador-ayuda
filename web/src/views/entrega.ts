@@ -22,7 +22,7 @@ import {
   type Html,
 } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, privateImageUrl, type Commitment, type Contact, type DeliveryDetail, type Manage, type Point } from '../api';
+import { api, ApiError, privateImageUrl, sendKey, type Commitment, type Contact, type DeliveryDetail, type Manage, type Point } from '../api';
 import {
   askDialog,
   backLink,
@@ -190,7 +190,7 @@ export async function nuevaEntregaView({ root, query }: ViewContext) {
         dropoff_point_id: v.dropoff_point_id || null,
         planned_at: v.planned_at ? localToIso(v.planned_at) : null,
         notes: v.notes || undefined,
-      });
+      }, { key: sendKey(form) });
       toast(`Entrega ${r.code} programada. Avisamos a la otra parte.`);
       navigate(`/entrega/${r.id}`);
     } catch (err) {
@@ -424,12 +424,12 @@ export function entregaView({ root, params }: ViewContext) {
           return;
         }
         const note = readForm(form as HTMLFormElement).note || undefined;
-        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/receive`, { lines, note }), 'Listo: quedó registrado lo que llegó. ¡Gracias!');
+        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/receive`, { lines, note }, { key: sendKey(form) }), 'Listo: quedó registrado lo que llegó. ¡Gracias!');
       }),
       on<SubmitEvent>(root, 'submit', '[data-dispatch]', (e, form) => {
         e.preventDefault();
         const note = readForm(form as HTMLFormElement).note || undefined;
-        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/dispatch`, { lines: readLines(form), note }), 'Listo: avisamos que ya salió.');
+        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/dispatch`, { lines: readLines(form), note }, { key: sendKey(form) }), 'Listo: avisamos que ya salió.');
       }),
       on<SubmitEvent>(root, 'submit', '[data-status-form]', async (e, form) => {
         e.preventDefault();

@@ -14,7 +14,7 @@ import {
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, fmtNum, html, isoToDate, listen, localToIso, mount, on, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, type Point } from '../api';
+import { api, ApiError, sendKey, type Point } from '../api';
 import {
   beneficiaryLabel,
   bindCopy,
@@ -53,6 +53,7 @@ import {
 } from '../forms';
 import { manageUrl, saveLink, type PubKind } from '../links';
 import { knowsPlaceAndContact, rememberData, rememberOff, savedData } from '../remember';
+import { clearDraft, debounce, draftNotice, loadDraft, readFields, saveDraft, writeFields } from '../drafts';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
 import { navigate, type ViewContext } from '../router';
 
@@ -114,6 +115,9 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
   };
   const express = knowsPlaceAndContact({ ...saved, ...contact });
   const orgId = saved.org_id && state.orgs.some((o) => o.id === saved.org_id) ? saved.org_id : null;
+  // Lo que quedó a medias la última vez (se cayó la señal, se cerró la página…).
+  const draftId = kind;
+  const draft = loadDraft(draftId);
 
   const steps: Step[] = [
     {
@@ -233,6 +237,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
     root,
     html`${pageHead(isNeed ? 'Publicar una necesidad' : 'Publicar una donación')}
       <form class="card form wizard form-page" data-wizard novalidate>
+        ${draft ? draftNotice(draft) : ''}
         <ol class="stepper" aria-label="Pasos">${order.map(
           (si, n) => html`<li data-step-dot="${si}"><span class="sr">Paso ${n + 1}: </span><span class="step-name">${steps[si].title}</span></li>`,
         )}</ol>
@@ -268,7 +273,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
         ? 'Obligatoria: al menos una foto de lo que vas a donar. Ayuda a que confíen y a ver en qué estado está.'
         : 'Opcional para transporte, horas de trabajo o espacio.';
   };
-  const editor = itemsEditor($('[data-items-editor]', root)!, catalog, kind, [{}], refreshPhotoIntro);
+  const editor = itemsEditor($('[data-items-editor]', root)!, catalog, kind, draft?.items?.length ? draft.items : [{}], refreshPhotoIntro);
   refreshPhotoIntro();
   const locOff = locationField($('[data-loc-field]', root)!, {
     label: 'Ubicación en el mapa',
@@ -284,6 +289,14 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
   let current = 0;
   /** Paso al que se vuelve después de "Cambiar" algo desde el resumen. */
   let back: number | null = null;
+  let draftStarted = false;
+  const saveNow = debounce(() => {
+    const items = editor.snapshot();
+    const fields = readFields(form);
+    // Nada escrito todavía: no vale la pena guardar un borrador vacío.
+    if (!items.some((it) => it.product_id || it.label || it.qty) && !fields.title && !fields.description) return;
+    saveDraft(draftId, { key: sendKey(form), step: current, items, fields, autoTitle, photos: picker?.blobs().length ?? 0 });
+  });
 
   const photoProblem = (): string | null => {
     if (!picker) return null;
@@ -367,6 +380,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
       if (!turnstile) void mountTurnstile($('[data-turnstile]', form)!).then((fn) => (turnstile = fn));
     }
     if (steps[i].key === 'place') void refreshPoints();
+    if (draftStarted) saveNow();
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
     ($('[data-step]:not([hidden]) legend', form) as HTMLElement | null)?.focus?.({ preventScroll: true });
   };
@@ -511,7 +525,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
       busy(btn);
       showFormError(form, null);
       try {
-        const r = await api.post<{ id: string; manage_token: string | null }>(isNeed ? '/needs' : '/donations', body);
+        const r = await api.post<{ id: string; manage_token: string | null }>(isNeed ? '/needs' : '/donations', body, { key: sendKey(form) });
         if (r.manage_token) saveLink({ kind, id: r.id, token: r.manage_token, title: v.title });
         rememberData(
           {
@@ -538,6 +552,9 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
           failed = await uploadPhotos(kind, r.id, blobs);
         }
         invalidate('stats:');
+        draftStarted = false;
+        saveNow.cancel();
+        clearDraft(draftId);
         offs.push(success(root, kind, r.id, r.manage_token, v.title, failed));
       } catch (err) {
         busy(btn, false);
@@ -546,10 +563,39 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
     }),
   ];
 
-  show(0);
+  // Borrador: se guarda después de cada cambio (no al abrir: abrir el formulario no deja borrador).
+  offs.push(
+    listen(form, 'input', () => {
+      draftStarted = true;
+      saveNow();
+    }),
+    listen(form, 'change', (e) => {
+      if (!e.isTrusted) return; // los cambios que hace la propia página al recuperar no cuentan
+      draftStarted = true;
+      saveNow();
+    }),
+    on(form, 'click', '[data-draft-clear]', () => {
+      draftStarted = false;
+      saveNow.cancel();
+      clearDraft(draftId);
+      navigate(`/publicar/${path}`);
+    }),
+  );
+  if (draft) {
+    writeFields(form, draft.fields);
+    if (draft.key) form.dataset.sendKey = draft.key;
+    autoTitle = draft.autoTitle ?? '';
+    if (!isNeed && draft.fields.point_id) saved.point_id = draft.fields.point_id;
+    refreshPhotoIntro();
+    draftStarted = true;
+  }
+  const start = draft?.step ?? 0;
+  show(order.includes(start) || start === reviewIdx ? start : reviewIdx);
   window.scrollTo(0, 0);
 
   return () => {
+    // Al salir sin publicar, lo escrito queda guardado para la próxima vez.
+    if (draftStarted) saveNow.flush();
     offs.forEach((o) => o());
     editor.destroy();
     picker?.destroy();

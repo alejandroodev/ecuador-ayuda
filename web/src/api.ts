@@ -13,7 +13,18 @@ export class ApiError extends Error {
 // Las listas públicas van sin enlaces de gestión: así el service worker puede guardarlas para usarlas sin señal.
 const PUBLIC_GET = /^\/(?:(?:needs|donations)(?:\?|$)|map|stats|catalog|points|organizations|config|track)/;
 
-async function request<T>(method: string, path: string, body?: unknown, raw?: Blob | FormData): Promise<T> {
+export interface RequestOpts {
+  /** Clave de envío: si se reintenta con la misma, el servidor no repite la acción (ver sendKey). */
+  key?: string;
+  /** Tiempo máximo de espera; con mala señal es mejor avisar que dejar la pantalla cargando. */
+  timeoutMs?: number;
+}
+
+const TIMEOUT_READ = 25_000;
+const TIMEOUT_SEND = 30_000;
+const TIMEOUT_UPLOAD = 90_000;
+
+async function request<T>(method: string, path: string, body?: unknown, raw?: Blob | FormData, opts: RequestOpts = {}): Promise<T> {
   const headers: Record<string, string> = {};
   // Un formulario lleva su propio content-type (con el separador); un Blob, el suyo.
   if (raw instanceof Blob) headers['content-type'] = raw.type || 'application/octet-stream';
@@ -22,18 +33,36 @@ async function request<T>(method: string, path: string, body?: unknown, raw?: Bl
     const t = tokenHeader();
     if (t) headers['x-manage-token'] = t;
   }
+  if (opts.key) headers['idempotency-key'] = opts.key;
+  const timeout = opts.timeoutMs ?? (raw ? TIMEOUT_UPLOAD : method === 'GET' ? TIMEOUT_READ : TIMEOUT_SEND);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  // Con clave de envío se puede reintentar sin miedo: se dice para que la persona no dude.
+  const retry = opts.key ? ' Vuelve a tocar el botón: no se enviará dos veces.' : ' Inténtalo de nuevo.';
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers,
       body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
+      signal: ctrl.signal,
     });
+    text = await res.text();
   } catch {
-    throw new ApiError('Sin señal. Revisa tu conexión e inténtalo de nuevo.', 0);
+    const slow = ctrl.signal.aborted;
+    throw new ApiError(
+      slow
+        ? `La señal está muy lenta y no llegó respuesta.${retry}`
+        : navigator.onLine === false
+          ? `No hay señal.${retry}`
+          : `No se pudo conectar.${retry}`,
+      0,
+    );
+  } finally {
+    clearTimeout(timer);
   }
-  const text = await res.text();
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
@@ -48,13 +77,29 @@ async function request<T>(method: string, path: string, body?: unknown, raw?: Bl
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
-  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
-  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
-  del: <T>(path: string) => request<T>('DELETE', path),
-  upload: <T>(path: string, body: Blob | FormData) => request<T>('POST', path, undefined, body),
+  get: <T>(path: string, opts?: RequestOpts) => request<T>('GET', path, undefined, undefined, opts),
+  post: <T>(path: string, body: unknown = {}, opts?: RequestOpts) => request<T>('POST', path, body, undefined, opts),
+  patch: <T>(path: string, body: unknown, opts?: RequestOpts) => request<T>('PATCH', path, body, undefined, opts),
+  put: <T>(path: string, body: unknown, opts?: RequestOpts) => request<T>('PUT', path, body, undefined, opts),
+  del: <T>(path: string, opts?: RequestOpts) => request<T>('DELETE', path, undefined, undefined, opts),
+  upload: <T>(path: string, body: Blob | FormData, opts?: RequestOpts) => request<T>('POST', path, undefined, body, opts),
 };
+
+/** Clave aleatoria para un envío (24 bytes en base64url). */
+export function newSendKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * Clave de envío de un formulario: la misma en todos los reintentos de ese formulario (así un
+ * reintento tras perder la respuesta no repite la acción). `part` distingue varias acciones del
+ * mismo formulario, como aceptar cada línea de un ofrecimiento.
+ */
+export function sendKey(el: HTMLElement, part = ''): string {
+  el.dataset.sendKey ||= newSendKey();
+  return part ? `${el.dataset.sendKey}-${part}`.slice(0, 128) : el.dataset.sendKey;
+}
 
 /** Foto privada (evidencia de entrega): se pide con los enlaces de gestión y se muestra como blob. */
 export async function privateImageUrl(id: string, thumb = false): Promise<string> {

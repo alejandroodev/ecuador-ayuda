@@ -31,7 +31,7 @@ import {
   type Html,
 } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, type Commitment, type Manage, type Match, type PrivatePub } from '../api';
+import { api, ApiError, sendKey, type Commitment, type Manage, type Match, type PrivatePub } from '../api';
 import {
   askDialog,
   bindCopy,
@@ -490,8 +490,8 @@ export async function gestionarView({ root, params, query }: ViewContext) {
           try {
             // Una por una: si falla la señal a la mitad, lo ya respondido queda hecho y el resto sigue pendiente.
             for (const l of lines) {
-              if (l.qty > 0) await api.post(`/commitments/${l.id}/accept`, { qty: l.qty });
-              else await api.post(`/commitments/${l.id}/reject`, {});
+              if (l.qty > 0) await api.post(`/commitments/${l.id}/accept`, { qty: l.qty }, { key: sendKey(form as HTMLElement, l.id) });
+              else await api.post(`/commitments/${l.id}/reject`, {}, { key: sendKey(form as HTMLElement, l.id) });
             }
             toast(rejected ? `Aceptaste ${lines.length - rejected} y rechazaste ${rejected}. Ahora programen la entrega.` : 'Aceptado. Ahora programen la entrega.');
             invalidate('stats:');
@@ -510,7 +510,8 @@ export async function gestionarView({ root, params, query }: ViewContext) {
         void act(
           btn,
           async () => {
-            for (const id of ids) await api.post(`/commitments/${id}/reject`, { reason: reason || undefined });
+            const form = btn.closest('form')!;
+            for (const id of ids) await api.post(`/commitments/${id}/reject`, { reason: reason || undefined }, { key: sendKey(form, id) });
           },
           'Rechazado.',
         );
@@ -572,14 +573,14 @@ export async function gestionarView({ root, params, query }: ViewContext) {
         void act(
           $('button[type=submit]', form),
           async () => {
-            for (const it of items) {
+            for (const [n, it] of items.entries()) {
               await api.post(`${api0}/${id}/items`, {
                 product_id: it.product_id ?? null,
                 ...(it.product_id ? {} : { category: it.category, label: it.label }),
                 unit: it.unit,
                 qty: it.qty,
                 ...(isNeed ? {} : { expires_at: it.expires_at ?? null }),
-              });
+              }, { key: sendKey(form as HTMLElement, String(n)) });
             }
           },
           items.length === 1 ? 'Producto agregado.' : 'Productos agregados.',
@@ -602,7 +603,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
         const message = readForm(form as HTMLFormElement).message || undefined;
         void act(
           $('button[type=submit]', form),
-          () => api.post('/commitments', { need_id: isNeed ? id : otherId, donation_id: isNeed ? otherId : id, lines, message }),
+          () => api.post('/commitments', { need_id: isNeed ? id : otherId, donation_id: isNeed ? otherId : id, lines, message }, { key: sendKey(form as HTMLElement) }),
           isNeed ? 'Pedido enviado. Te avisaremos cuando respondan.' : 'Ofrecimiento enviado. Te avisaremos cuando respondan.',
         );
       }),
