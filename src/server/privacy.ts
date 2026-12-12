@@ -1,4 +1,4 @@
-// Qué se publica y qué no (PRD 11, LOPDP). La vista pública NUNCA incluye nombres de personas,
+// Qué se publica y qué no (LOPDP). La vista pública NUNCA incluye nombres de personas,
 // teléfonos, direcciones exactas ni coordenadas exactas: solo la zona aproximada (~1 km).
 import { roundCoord } from '../shared/geo.js';
 import { STALE_DAYS } from '../shared/constants.js';

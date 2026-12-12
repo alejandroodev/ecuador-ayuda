@@ -8,7 +8,6 @@
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
-    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -19,8 +18,8 @@
       <div class="topbar-in">
         <a class="brand" href="#/" aria-label="Ecuador Ayuda, inicio">
           <picture>
-            <source srcset="/brand/logo-horizontal-oscuro.png" media="(prefers-color-scheme: dark)" />
-            <img class="brand-logo" src="/brand/logo-horizontal.png" alt="" width="126" height="40" />
+            <source srcset="/brand/logo-horizontal-oscuro-1x.png 1x, /brand/logo-horizontal-oscuro-2x.png 2x, /brand/logo-horizontal-oscuro-3x.png 3x" media="(prefers-color-scheme: dark)" />
+            <img class="brand-logo" src="/brand/logo-horizontal-1x.png" srcset="/brand/logo-horizontal-1x.png 1x, /brand/logo-horizontal-2x.png 2x, /brand/logo-horizontal-3x.png 3x" alt="" width="101" height="32" />
           </picture>
         </a>
         <nav class="topnav" aria-label="Secciones">
@@ -42,8 +41,8 @@
     <main id="main" tabindex="-1">
       <div class="boot">
         <picture>
-          <source srcset="/brand/marca-oscuro.png" media="(prefers-color-scheme: dark)" />
-          <img src="/brand/marca.png" alt="" width="72" height="64" fetchpriority="low" />
+          <source srcset="/brand/marca-oscuro-1x.png 1x, /brand/marca-oscuro-2x.png 2x" media="(prefers-color-scheme: dark)" />
+          <img src="/brand/marca-1x.png" srcset="/brand/marca-1x.png 1x, /brand/marca-2x.png 2x" alt="" width="64" height="56" fetchpriority="low" />
         </picture>
         <p role="status">Cargando…</p>
       </div>

@@ -1,5 +1,5 @@
 // Pruebas de la API que se ejecutan igual contra SQLite y contra Postgres (PGlite).
-// Recorren los criterios de aceptación del MVP (PRD, sección 15) y la coordinación de la Fase 2.
+// Recorren los flujos principales: publicar, coincidir, comprometer, entregar, verificar y coordinar.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/app.js';
 import { configFromEnv } from '../src/server/config.js';
@@ -11,6 +11,7 @@ import { memoryStore } from '../src/server/files/store.js';
 const ADMIN = { email: 'admin@ejemplo.test', password: 'clave-de-prueba-123' };
 const PASSWORD = 'clave-segura-123';
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, ...new Array(64).fill(7), 0xff, 0xd9]);
+const WEBP = new Uint8Array([...new TextEncoder().encode('RIFF'), 0x20, 0, 0, 0, ...new TextEncoder().encode('WEBPVP8 '), ...new Array(24).fill(3)]);
 
 // Datos personales de prueba que nunca deben aparecer en respuestas públicas.
 const NEED_PHONE = '0991234567';
@@ -26,6 +27,7 @@ interface CallOpts {
   as?: string;
   tokens?: string[];
   raw?: { type: string; data: Uint8Array };
+  form?: FormData;
 }
 
 const needBody = (over: Record<string, unknown> = {}) => ({
@@ -77,6 +79,7 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
     let app: ReturnType<typeof createApp>;
     const cookies = new Map<string, string>();
     const users = new Map<string, Json>();
+    const deletedKeys: string[] = [];
     let ip = 0;
 
     async function call(method: string, path: string, body?: unknown, opts: CallOpts = {}) {
@@ -86,7 +89,9 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
         origin: 'http://localhost',
       };
       let payload: BodyInit | undefined;
-      if (opts.raw) {
+      if (opts.form) {
+        payload = opts.form; // el límite del formulario lo pone la petición
+      } else if (opts.raw) {
         headers['content-type'] = opts.raw.type;
         payload = opts.raw.data as BodyInit;
       } else if (body !== undefined) {
@@ -131,7 +136,8 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
         ADMIN_PASSWORD: ADMIN.password,
         PBKDF2_ITERATIONS: '10000',
       });
-      const files = memoryStore();
+      const store = memoryStore();
+      const files = { ...store, delete: async (key: string) => (deletedKeys.push(key), store.delete(key)) };
       app = createApp(() => ({ db, config, files }));
     });
 
@@ -527,7 +533,39 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
       expect(pub.res.headers.get('x-content-type-options')).toBe('nosniff');
       expect((await expectCall(200, 'GET', `/api/needs/${N1}`)).photos).toContain(photo);
 
-      const ev = (await expectCall(201, 'POST', `/api/files?entity_type=delivery&entity_id=${D1}`, undefined, { raw, tokens: [T1] })).id;
+      // Con miniatura: `?min=1` la sirve; sin miniatura, `?min=1` cae a la foto completa.
+      const form = (thumb: Uint8Array<ArrayBuffer>, type: string) => {
+        const f = new FormData();
+        f.append('foto', new Blob([JPEG], { type: 'image/jpeg' }), 'foto.jpg');
+        f.append('miniatura', new Blob([thumb], { type }), 'miniatura');
+        return f;
+      };
+      const withThumb = await expectCall(201, 'POST', `/api/files?entity_type=need&entity_id=${N1}`, undefined, { form: form(WEBP, 'image/webp'), tokens: [T1] });
+      expect(withThumb.thumb).toBe(true);
+      expect((await call('GET', `/api/files/${withThumb.id}?min=1`)).res.headers.get('content-type')).toBe('image/webp');
+      expect((await call('GET', `/api/files/${withThumb.id}`)).res.headers.get('content-type')).toBe('image/jpeg');
+      expect((await call('GET', `/api/files/${photo}?min=1`)).res.headers.get('content-type')).toBe('image/jpeg');
+      // Una miniatura que no es imagen se ignora; la foto se guarda igual.
+      const badThumb = await expectCall(201, 'POST', `/api/files?entity_type=need&entity_id=${N1}`, undefined, { form: form(new TextEncoder().encode('no soy una foto'), 'image/webp'), tokens: [T1] });
+      expect(badThumb.thumb).toBe(false);
+      expect((await call('GET', `/api/files/${badThumb.id}?min=1`)).res.headers.get('content-type')).toBe('image/jpeg');
+      // Quitar la foto borra también su miniatura.
+      await expectCall(200, 'DELETE', `/api/files/${withThumb.id}`, undefined, { tokens: [T1] });
+      expect(deletedKeys.filter((k) => k.includes(withThumb.id)).sort()).toEqual([
+        `need/${N1}/${withThumb.id}.jpg`,
+        `need/${N1}/${withThumb.id}.min.webp`,
+      ]);
+      expect((await call('GET', `/api/files/${withThumb.id}?min=1`)).status).toBe(404);
+
+      // Quien gestiona la necesidad ve las fotos de lo que le ofrecen, sin salir de su vista.
+      const offered = (await expectCall(201, 'POST', `/api/files?entity_type=donation&entity_id=${DB}`, undefined, { raw, tokens: [TB] })).id;
+      const nm = await expectCall(200, 'GET', `/api/needs/${N1}/manage`, undefined, { tokens: [T1] });
+      const fromB = nm.commitments.filter((c: Json) => c.donation_id === DB);
+      expect(fromB.length).toBeGreaterThan(0);
+      expect(fromB.every((c: Json) => c.other_photos.includes(offered))).toBe(true);
+      expect(nm.commitments.every((c: Json) => !('other_hidden' in c))).toBe(true);
+
+      const ev =(await expectCall(201, 'POST', `/api/files?entity_type=delivery&entity_id=${D1}`, undefined, { raw, tokens: [T1] })).id;
       expect((await call('GET', `/api/files/${ev}`)).status).toBe(403);
       expect((await call('GET', `/api/files/${ev}`, undefined, { as: 'otro' })).status).toBe(403);
       const mine = await call('GET', `/api/files/${ev}`, undefined, { as: 'donante' });

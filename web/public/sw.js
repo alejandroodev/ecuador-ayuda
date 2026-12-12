@@ -1,15 +1,10 @@
 // Service worker de Ecuador Ayuda: la página abre sin señal con los últimos datos públicos guardados.
 // Nunca guarda respuestas con datos privados: las que llegan con sesión o enlace de gestión traen
 // "X-Private: 1", y gestión, entregas, mensajes, avisos, cuenta y archivos no se guardan nunca.
-const VERSION = 'ea-v4';
-const SHELL = [
-  '/',
-  '/manifest.webmanifest',
-  '/icons/favicon-32.png',
-  '/icons/icon-192.png',
-  '/brand/logo-horizontal.png',
-  '/brand/logo-horizontal-oscuro.png',
-];
+const VERSION = 'ea-v5';
+// Lo mínimo al instalar: el logo y los íconos se guardan la primera vez que se usan (solo el
+// tamaño y la versión clara u oscura que de verdad pide el teléfono).
+const SHELL = ['/', '/manifest.webmanifest'];
 // Solo lecturas públicas: listados, fichas, mapa, catálogo, estadísticas, centros, organizaciones y seguimiento.
 const PUBLIC_API = [
   /^\/api\/(config|catalog|stats|map|points|organizations|needs|donations|track)(\/[^/]+)?$/,

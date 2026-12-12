@@ -272,12 +272,12 @@ El sistema está hecho para la peor pantalla y la peor conexión: tipografía de
 
 El logo es un corazón formado por dos manos que se encuentran, con los colores de la bandera de Ecuador (amarillo #fdd115, azul #012f9f, rojo #d4122a), y el nombre en dos líneas en azul noche #0c2247. Los originales (2000 px, fondo transparente) están en `brand/`: horizontal, vertical, solo corazón y solo texto.
 
-- **Encabezado**: logo horizontal a 40px de alto (`web/public/brand/logo-horizontal.png`, archivo a 3x).
+- **Encabezado**: logo horizontal a 32px de alto, con un archivo por densidad (`logo-horizontal-1x/2x/3x.png`: 0,9 / 1,8 / 2,9 KB); cada teléfono descarga solo el suyo.
 - **Ícono de la app y favicon**: solo el corazón. Los íconos `any` van con fondo transparente; el `maskable` y el de iOS, sobre blanco (el corazón dentro de la zona segura).
-- **Carga inicial**: el corazón a 72px con "Cargando…"; aparece a los 0,6 s (en conexiones rápidas nunca se ve) y late despacio, salvo con movimiento reducido.
+- **Carga inicial**: el corazón a 64px (1x y 2x, con `fetchpriority="low"` para no competir con el código) con "Cargando…"; aparece a los 0,6 s (en conexiones rápidas nunca se ve) y late despacio, salvo con movimiento reducido.
 - **README**: logo vertical.
 - **Modo oscuro**: versiones `-oscuro` con el nombre en #f3f4f6 y el azul del corazón en #3f6fe6, a 3,8:1 (el original queda a 1,6:1 sobre la tarjeta oscura y la mano izquierda desaparece). Se eligen con `<picture>` y `prefers-color-scheme`.
-- Los recursos de la página son PNG con paleta reducida (3-7 KB cada uno), no WebP con pérdida (15-20 KB): pesan menos en colores planos.
+- Los recursos de la página son PNG con paleta reducida (64 colores, 1-3 KB cada uno), no WebP con pérdida (15-20 KB): en colores planos pesan mucho menos. El service worker no los guarda al instalarse: guarda solo el tamaño y la versión (clara u oscura) que el teléfono usa.
 
 **The Flag-Stays-In-The-Logo Rule.** Los colores de la bandera solo viven dentro del logo. La interfaz sigue con un solo azul de acción (#2563eb) y el rojo del logo no es urgencia: nunca se usan para botones, etiquetas, marcadores ni fondos.
 
@@ -372,6 +372,9 @@ Chips de capa con su muestra (forma y color) y `aria-pressed`; filtros en un pan
 
 ### Tables with Bars
 Estadísticas en tablas reales: la cifra en texto tabular y, debajo, una barra de 8px de un solo azul (`aria-hidden`) para comparar. Sin leyenda; sin colores por categoría.
+
+### Photos
+Miniaturas cuadradas de 96px (132px desde 600px), radio 12, `object-fit: cover`, con `width`/`height`, `loading="lazy"` y `decoding="async"`. Siempre la miniatura (`?min=1`, 360px, ~20 KB); la foto completa (1280px, ~500 KB como máximo) solo al abrirla: en público se abre en otra pestaña y las evidencias privadas se amplían en su lugar al tocarlas. El selector muestra la vista previa desde la miniatura, no desde la foto, y un esqueleto por cada foto que todavía se está reduciendo (una por una, para no agotar la memoria de teléfonos lentos). Donar bienes pide al menos una foto: el texto del paso dice «Obligatoria» u «Opcional» según lo que se dona, y el error lleva el foco al botón de agregar. Si la subida falla, el aviso de éxito ofrece «Reintentar» con las mismas fotos. En los ofrecimientos por responder, las fotos de lo ofrecido van a 72px, una vez por donación.
 
 ### Inputs
 48px, filete fuerte, radio 12, 16px. Foco: borde azul y halo de 3px lavado azul; error: borde rojo y mensaje en rojo. Opciones como píldoras de 44px que, elegidas, pasan a azul con texto blanco.

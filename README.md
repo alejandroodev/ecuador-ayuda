@@ -16,7 +16,7 @@
 - **Organizaciones** con su equipo, **centros de acopio**, **voluntariado**, **mensajes**, **avisos** y **estadísticas públicas** (solo cuenta lo que quien recibe confirmó).
 - **Verificación y moderación**: nadie verifica lo suyo; denuncias; historial de cada acción; administración de cuentas y catálogo.
 
-Se instala como app en el celular (PWA) y muestra los últimos datos públicos guardados cuando no hay señal. Basada en el PRD "Plataforma Nacional de Coordinación de Ayuda Humanitaria en Ecuador", fases 1 y 2.
+Se instala como app en el celular (PWA) y muestra los últimos datos públicos guardados cuando no hay señal.
 
 ## Requisitos
 
@@ -91,7 +91,7 @@ La página y la API van en Vercel; los datos, en Postgres de Supabase, y las fot
 
 1. En [Supabase](https://supabase.com), crea un proyecto. En *Project Settings → Database → Connection string*, copia la cadena del **Transaction pooler** (puerto **6543**).
 2. Crea las tablas, de una de estas dos formas:
-   - En el **SQL Editor** de Supabase, pega y ejecuta el contenido de `migrations/postgres/0001_init.sql`.
+   - En el **SQL Editor** de Supabase, pega y ejecuta, en orden, cada archivo de `migrations/postgres/` (`0001_init.sql`, `0002_catalog.sql`, `0003_thumbnails.sql`…). Todos se pueden repetir sin daño.
    - O desde tu computadora: pon `DATABASE_URL=...` en `.env` y ejecuta `npm run migrate:pg`.
 
    Las tablas tienen Row Level Security activado y sin políticas: solo la API (con la cadena de conexión) puede leerlas. La clave pública de Supabase no da acceso a los datos.
@@ -152,7 +152,9 @@ Lee la configuración de `.env` y guarda la base de datos y las fotos en el volu
 
 - En público solo se ve una zona aproximada (~1 km), sin nombres, teléfonos, correos ni direcciones.
 - El contacto y la dirección se muestran solo a la contraparte de un compromiso aceptado, y solo si quien publicó lo autorizó. El equipo de verificación los ve para confirmar, y cada revisión queda registrada.
+- Donar bienes (al publicar una donación o al ofrecer a una necesidad) pide al menos una foto de lo que se da; transporte, horas de trabajo o espacio (unidades viajes, días, horas, m² o personas) no la piden. Quien publicó la necesidad ve esas fotos junto al ofrecimiento antes de aceptarlo. Si la subida falla por la señal, la donación queda publicada y se ofrece reintentar ahí mismo; en «Gestionar» se avisa que falta la foto. Es una regla de la página (el servidor recibe la foto después de crear la donación).
 - Las fotos se reducen en el teléfono y se les quitan los datos ocultos (como la ubicación GPS); se verifican por su contenido (JPEG, PNG o WebP). Las evidencias de entrega son privadas.
+- Pensada para mala señal y teléfonos lentos: cada foto se sube a 1280 px (WebP, o JPEG donde el navegador no lo codifica, hasta ~500 KB) junto con una miniatura de 360 px (~20 KB) en la misma petición. Las fichas y la gestión muestran la miniatura (`/api/files/:id?min=1`) y la foto completa solo se descarga al abrirla. El logo del encabezado pesa 1-3 KB según la pantalla.
 - Los enlaces de gestión y las contraseñas se guardan cifrados (SHA-256 y PBKDF2-SHA256). Sesiones con cookie HttpOnly y protección CSRF.
 - Formularios públicos con límite de envíos, campo trampa contra bots y Turnstile opcional.
 - El service worker nunca guarda respuestas privadas.
@@ -160,7 +162,7 @@ Lee la configuración de `.env` y guarda la base de datos y las fotos en el volu
 
 ## Fuera de alcance por ahora
 
-Fases 3 y 4 del PRD (detección de duplicados, zonas con baja cobertura, API pública, integraciones), correos y SMS automáticos, recuperación de contraseña por correo y mensajería en tiempo real (los mensajes se actualizan cada 15 segundos).
+Detección de duplicados, zonas con baja cobertura, API pública e integraciones con otros sistemas, correos y SMS automáticos, recuperación de contraseña por correo y mensajería en tiempo real (los mensajes se actualizan cada 15 segundos).
 
 ## Estructura
 

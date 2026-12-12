@@ -13,9 +13,10 @@ export class ApiError extends Error {
 // Las listas públicas van sin enlaces de gestión: así el service worker puede guardarlas para usarlas sin señal.
 const PUBLIC_GET = /^\/(?:(?:needs|donations)(?:\?|$)|map|stats|catalog|points|organizations|config|track)/;
 
-async function request<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, raw?: Blob | FormData): Promise<T> {
   const headers: Record<string, string> = {};
-  if (raw) headers['content-type'] = raw.type || 'application/octet-stream';
+  // Un formulario lleva su propio content-type (con el separador); un Blob, el suyo.
+  if (raw instanceof Blob) headers['content-type'] = raw.type || 'application/octet-stream';
   else if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' || !PUBLIC_GET.test(path)) {
     const t = tokenHeader();
@@ -52,15 +53,15 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
-  upload: <T>(path: string, blob: Blob) => request<T>('POST', path, undefined, blob),
+  upload: <T>(path: string, body: Blob | FormData) => request<T>('POST', path, undefined, body),
 };
 
 /** Foto privada (evidencia de entrega): se pide con los enlaces de gestión y se muestra como blob. */
-export async function privateImageUrl(id: string): Promise<string> {
+export async function privateImageUrl(id: string, thumb = false): Promise<string> {
   const headers: Record<string, string> = {};
   const t = tokenHeader();
   if (t) headers['x-manage-token'] = t;
-  const res = await fetch(`/api/files/${id}`, { credentials: 'same-origin', headers });
+  const res = await fetch(`/api/files/${id}${thumb ? '?min=1' : ''}`, { credentials: 'same-origin', headers });
   if (!res.ok) throw new ApiError('No se pudo cargar la foto.', res.status);
   return URL.createObjectURL(await res.blob());
 }
@@ -204,6 +205,8 @@ export interface Commitment {
   other_canton: string;
   other_verification: string;
   other_status: string;
+  /** Fotos públicas de la otra publicación (solo si es visible). */
+  other_photos?: string[];
 }
 
 export interface DeliveryRow {

@@ -1,4 +1,4 @@
-// Mensajes internos (PRD 6.7) y avisos. Las conversaciones son entre una necesidad y una donación
+// Mensajes internos y avisos. Las conversaciones son entre una necesidad y una donación
 // con algún compromiso, o una consulta de una persona con cuenta sobre una publicación.
 import { Hono } from 'hono';
 import { z } from 'zod';

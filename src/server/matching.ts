@@ -1,4 +1,4 @@
-// Coincidencias entre necesidades y donaciones (PRD 6.4): producto o categoría compatible,
+// Coincidencias entre necesidades y donaciones : producto o categoría compatible,
 // cantidad, distancia, urgencia, fechas, modalidad de entrega y verificación.
 import type { Db, Row } from './db/types.js';
 import { DONATION_OPEN, NEED_OPEN, URGENCY_RANK, type Urgency } from '../shared/constants.js';

@@ -1,4 +1,4 @@
-// Voluntariado y centros de acopio (PRD 6.9).
+// Voluntariado y centros de acopio.
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext, AppEnv } from '../env.js';

@@ -1,5 +1,5 @@
 // Publicar una necesidad o una donación, sin cuenta si se quiere: asistente por pasos.
-import { BENEFICIARY_LABELS, BENEFICIARY_TYPES, DELIVERY_MODES, DELIVERY_MODE_LABELS, MAX_PHOTOS, URGENCIES, URGENCY_LABELS } from '../../../src/shared/constants';
+import { BENEFICIARY_LABELS, BENEFICIARY_TYPES, DELIVERY_MODES, DELIVERY_MODE_LABELS, MAX_PHOTOS, URGENCIES, URGENCY_LABELS, needsPhoto } from '../../../src/shared/constants';
 import { getProvince } from '../../../src/shared/territory';
 import { $, $$, busy, html, isoToDate, listen, localToIso, mount, on, type Html } from '../dom';
 import { icon } from '../icons';
@@ -17,11 +17,13 @@ import {
   optInt,
   optNumber,
   photoPicker,
+  photoRetry,
   placeFields,
   readForm,
   selectOptions,
   showFormError,
   uploadPhotos,
+  type PreparedPhoto,
 } from '../forms';
 import { manageUrl, saveLink, type PubKind } from '../links';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
@@ -127,7 +129,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
           {
             key: 'photos',
             title: 'Fotos',
-            body: html`<p class="muted">Opcional. Una foto ayuda a que te crean y a entender la situación.</p><div data-photos></div>`,
+            body: html`<p class="muted" data-photo-intro>${isNeed ? 'Opcional. Una foto ayuda a que te crean y a entender la situación.' : ''}</p><div data-photos></div>`,
           },
         ]
       : []),
@@ -186,6 +188,19 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
   });
   let turnstile: (() => string | undefined) | null = null;
   let current = 0;
+  // Donar bienes pide al menos una foto (si el servidor guarda fotos); transporte, horas o espacio, no.
+  const photoRequired = () => {
+    if (isNeed || !picker) return false;
+    const items = editor.read();
+    return Array.isArray(items) && needsPhoto(items);
+  };
+  const photosStep = steps.findIndex((s) => s.key === 'photos');
+  const photoProblem = (): string | null => {
+    if (!picker) return null;
+    if (picker.preparing()) return 'Espera un momento: estamos preparando la foto.';
+    if (photoRequired() && !picker.blobs().length) return 'Agrega al menos una foto de lo que vas a donar.';
+    return null;
+  };
   $('[data-step-dot="0"]', form)?.setAttribute('aria-current', 'step');
 
   const show = (i: number) => {
@@ -216,6 +231,11 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
         }
       }
     }
+    if (steps[i].key === 'photos' && !isNeed) {
+      $('[data-photo-intro]', form)!.textContent = photoRequired()
+        ? 'Obligatoria: agrega al menos una foto de lo que vas a donar. Ayuda a que confíen en tu donación y a ver en qué estado está.'
+        : 'Opcional: para transporte, horas de trabajo o espacio no hace falta foto.';
+    }
     if (i === steps.length - 1 && !turnstile) void mountTurnstile($('[data-turnstile]', form)!).then((fn) => (turnstile = fn));
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
     ($('[data-step]:not([hidden]) legend', form) as HTMLElement | null)?.focus?.();
@@ -226,6 +246,14 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
       const r = editor.read();
       if (typeof r === 'string') {
         showFormError(form, r);
+        return false;
+      }
+    }
+    if (steps[i].key === 'photos') {
+      const problem = photoProblem();
+      if (problem) {
+        showFormError(form, problem);
+        picker?.focus();
         return false;
       }
     }
@@ -282,6 +310,12 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
         showFormError(form, items);
         return;
       }
+      const problem = photoProblem();
+      if (problem && photosStep >= 0) {
+        show(photosStep);
+        showFormError(form, problem);
+        return;
+      }
       const v = readForm(form);
       const lat = optNumber(v.lat);
       const lng = optNumber(v.lng);
@@ -330,14 +364,14 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
       try {
         const r = await api.post<{ id: string; manage_token: string | null }>(isNeed ? '/needs' : '/donations', body);
         if (r.manage_token) saveLink({ kind, id: r.id, token: r.manage_token, title: v.title });
-        let uploaded = 0;
+        let failed: PreparedPhoto[] = [];
         const blobs = picker?.blobs() ?? [];
         if (blobs.length) {
-          btn!.textContent = 'Subiendo fotos…';
-          uploaded = await uploadPhotos(kind, r.id, blobs);
+          btn!.textContent = blobs.length === 1 ? 'Subiendo la foto…' : `Subiendo ${blobs.length} fotos…`;
+          failed = await uploadPhotos(kind, r.id, blobs);
         }
         invalidate('stats:');
-        success(root, kind, r.id, r.manage_token, v.title, blobs.length - uploaded);
+        offs.push(success(root, kind, r.id, r.manage_token, v.title, failed));
       } catch (err) {
         busy(btn, false);
         showFormError(form, err instanceof ApiError ? err.message : 'No se pudo publicar. Revisa tu conexión e inténtalo de nuevo.');
@@ -354,7 +388,7 @@ async function wizard({ root }: ViewContext, kind: PubKind) {
 }
 
 /** Pantalla final: dónde ver y cómo gestionar lo publicado (con el enlace secreto si no hay cuenta). */
-function success(root: HTMLElement, kind: PubKind, id: string, token: string | null, title: string, failedPhotos: number) {
+function success(root: HTMLElement, kind: PubKind, id: string, token: string | null, title: string, failedPhotos: PreparedPhoto[]): () => void {
   const isNeed = kind === 'need';
   const path = isNeed ? 'necesidad' : 'donacion';
   const url = token ? manageUrl(kind, id, token) : '';
@@ -366,7 +400,7 @@ function success(root: HTMLElement, kind: PubKind, id: string, token: string | n
         <p>${isNeed
           ? 'Las personas y organizaciones de tu zona ya pueden verla y ofrecerte ayuda. Te avisaremos aquí cuando alguien ofrezca algo.'
           : 'Quien necesite estos productos podrá pedírtelos. Te avisaremos aquí cuando alguien lo haga.'}</p>
-        ${failedPhotos ? html`<p class="form-error">${failedPhotos === 1 ? 'Una foto no se pudo subir.' : `${failedPhotos} fotos no se pudieron subir.`} Puedes agregarlas desde «Gestionar».</p>` : ''}
+        ${failedPhotos.length ? html`<div data-photo-retry-box></div>` : ''}
       </div>
       ${token ? manageLinkCard(url, title) : ''}
       <div class="btn-row">
@@ -374,6 +408,12 @@ function success(root: HTMLElement, kind: PubKind, id: string, token: string | n
         <a class="btn btn-secondary" href="#/${path}/${id}">Ver cómo se ve en público</a>
       </div>`,
   );
-  bindCopy(root);
+  const offCopy = bindCopy(root);
+  const box = $('[data-photo-retry-box]', root);
+  const offRetry = box ? photoRetry(box, kind, id, failedPhotos, `#/gestionar/${path}/${id}`) : () => {};
   window.scrollTo(0, 0);
+  return () => {
+    offCopy();
+    offRetry();
+  };
 }

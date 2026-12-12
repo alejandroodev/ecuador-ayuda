@@ -1,4 +1,4 @@
-// Valores y etiquetas compartidos entre la API y la página (PRD, secciones 7 y 9).
+// Valores y etiquetas compartidos entre la API y la página.
 
 type Labels<T extends string> = Record<T, string>;
 
@@ -38,6 +38,10 @@ export const UNIT_LABELS: Labels<Unit> = {
   horas: 'horas',
   m2: 'm²',
 };
+/** Servicios o espacio (transporte, vehículo, horas, refugio, bodega): no hay nada que fotografiar. */
+export const SERVICE_UNITS: readonly string[] = ['personas', 'viajes', 'dias', 'horas', 'm2'] satisfies Unit[];
+/** Donar bienes (agua, comida, ropa…) pide al menos una foto; ofrecer solo servicios, no. */
+export const needsPhoto = (items: readonly { unit: string }[]) => items.some((it) => !SERVICE_UNITS.includes(it.unit));
 
 // ---------- Urgencia ----------
 export const URGENCIES = ['baja', 'media', 'alta', 'critica'] as const;
@@ -124,7 +128,7 @@ export const COMMITMENT_STATUS_LABELS: Labels<CommitmentStatus> = {
   cumplido: 'Cumplido',
 };
 
-// ---------- Entregas (PRD 6.6) ----------
+// ---------- Entregas ----------
 export const DELIVERY_STATUSES = [
   'pendiente_coordinacion', 'coordinada', 'en_preparacion', 'despachada', 'en_transito',
   'recibida_parcial', 'recibida', 'con_incidencia', 'cancelada',

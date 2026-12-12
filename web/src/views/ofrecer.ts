@@ -1,5 +1,5 @@
 // "Quiero ayudar": ofrecer productos a una necesidad sin haber publicado antes una donación.
-import { DELIVERY_MODES, DELIVERY_MODE_LABELS } from '../../../src/shared/constants';
+import { DELIVERY_MODES, DELIVERY_MODE_LABELS, MAX_PHOTOS, needsPhoto } from '../../../src/shared/constants';
 import { getProvince } from '../../../src/shared/territory';
 import { $, $$, busy, html, isoToDate, listen, localToIso, mount } from '../dom';
 import { icon } from '../icons';
@@ -14,10 +14,14 @@ import {
   locationField,
   mountTurnstile,
   optNumber,
+  photoPicker,
+  photoRetry,
   placeFields,
   readForm,
   selectOptions,
   showFormError,
+  uploadPhotos,
+  type PreparedPhoto,
 } from '../forms';
 import { manageUrl, saveLink } from '../links';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
@@ -67,6 +71,13 @@ export async function ofrecerView({ root, params }: ViewContext) {
             </label>`,
           )}
         </fieldset>
+        ${state.config.photos
+          ? html`<fieldset class="stack-tight">
+              <legend class="sec-title">Foto de lo que ofreces</legend>
+              <p class="hint" data-photo-intro></p>
+              <div data-photos></div>
+            </fieldset>`
+          : ''}
         <div class="field"><label for="o-msg">Mensaje para quien publicó <span class="hint">(opcional)</span></label>
           <textarea class="textarea" id="o-msg" name="message" maxlength="500" placeholder="Ej.: Puedo llevarlo el sábado en la mañana."></textarea></div>
         ${choiceGroup(
@@ -104,6 +115,28 @@ export async function ofrecerView({ root, params }: ViewContext) {
 
   const form = $<HTMLFormElement>('[data-offer]', root)!;
   const turnstile = mountTurnstile($('[data-turnstile]', form)!);
+  const pbox = $('[data-photos]', form);
+  const picker = pbox ? photoPicker(pbox, MAX_PHOTOS, 'Agregar foto') : null;
+  const unitOf = new Map(pending.map((it) => [it.id, it.unit]));
+  const readLines = () =>
+    $$<HTMLInputElement>('input[data-item]', form)
+      .map((inp) => ({ need_item_id: inp.dataset.item!, qty: Number(inp.value) }))
+      .filter((l) => Number.isInteger(l.qty) && l.qty > 0);
+  // Ofrecer bienes pide al menos una foto; solo transporte, horas o espacio, no.
+  // Antes de escribir cantidades se decide por lo que falta en la necesidad.
+  const photoRequired = () => {
+    if (!picker) return false;
+    const lines = readLines();
+    return needsPhoto(lines.length ? lines.map((l) => ({ unit: unitOf.get(l.need_item_id) ?? '' })) : pending);
+  };
+  const refreshPhotoIntro = () => {
+    const intro = $('[data-photo-intro]', form);
+    if (intro)
+      intro.textContent = photoRequired()
+        ? 'Obligatoria para productos: agrega al menos una foto de lo que vas a dar. Así quien publicó sabe qué recibe y en qué estado.'
+        : 'Opcional: para transporte, horas de trabajo o espacio no hace falta foto.';
+  };
+  refreshPhotoIntro();
   const locOff = locationField($('[data-loc-field]', form)!, {
     label: 'Ubicación en el mapa',
     hint: 'Opcional. Ayuda a calcular la distancia; en público solo se ve la zona aproximada.',
@@ -116,15 +149,25 @@ export async function ofrecerView({ root, params }: ViewContext) {
 
   const offs = [
     bindPlace(root),
+    listen(form, 'input', (e) => {
+      if ((e.target as HTMLElement).matches('input[data-item]')) refreshPhotoIntro();
+    }),
     listen<SubmitEvent>(form, 'submit', async (e) => {
       e.preventDefault();
       showFormError(form, null);
-      const lines = $$<HTMLInputElement>('input[data-item]', form)
-        .map((inp) => ({ need_item_id: inp.dataset.item!, qty: Number(inp.value) }))
-        .filter((l) => Number.isInteger(l.qty) && l.qty > 0);
+      const lines = readLines();
       if (!lines.length) {
         showFormError(form, 'Escribe cuánto puedes dar de al menos un producto.');
         $<HTMLInputElement>('input[data-item]', form)?.focus();
+        return;
+      }
+      if (picker?.preparing()) {
+        showFormError(form, 'Espera un momento: estamos preparando la foto.');
+        return;
+      }
+      if (photoRequired() && !picker?.blobs().length) {
+        showFormError(form, 'Agrega al menos una foto de lo que vas a dar.');
+        picker?.focus();
         return;
       }
       for (const el of $$<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea', form)) {
@@ -159,6 +202,13 @@ export async function ofrecerView({ root, params }: ViewContext) {
         });
         const title = `Aporte para: ${need.title}`.slice(0, 120);
         if (r.manage_token) saveLink({ kind: 'donation', id: r.donation_id, token: r.manage_token, title });
+        // Las fotos se suben después (con el enlace ya guardado, que autoriza la subida).
+        let failed: PreparedPhoto[] = [];
+        const blobs = picker?.blobs() ?? [];
+        if (blobs.length) {
+          btn!.textContent = blobs.length === 1 ? 'Subiendo la foto…' : `Subiendo ${blobs.length} fotos…`;
+          failed = await uploadPhotos('donation', r.donation_id, blobs);
+        }
         invalidate('stats:');
         mount(
           root,
@@ -166,6 +216,7 @@ export async function ofrecerView({ root, params }: ViewContext) {
               <div class="ok-mark">${icon('check')}</div>
               <h2>¡Gracias! Enviamos tu ofrecimiento</h2>
               <p>Quien publicó la necesidad verá lo que ofreces y decidirá si lo acepta. Cuando lo acepte, podrán ver sus contactos y programar la entrega.</p>
+              ${failed.length ? html`<div data-photo-retry-box></div>` : ''}
             </div>
             ${r.manage_token ? manageLinkCard(manageUrl('donation', r.donation_id, r.manage_token), title) : ''}
             <div class="btn-row">
@@ -173,7 +224,9 @@ export async function ofrecerView({ root, params }: ViewContext) {
               <a class="btn btn-secondary" href="#/necesidades">Ver otras necesidades</a>
             </div>`,
         );
-        bindCopy(root);
+        offs.push(bindCopy(root));
+        const box = $('[data-photo-retry-box]', root);
+        if (box) offs.push(photoRetry(box, 'donation', r.donation_id, failed, `#/gestionar/donacion/${r.donation_id}`));
         window.scrollTo(0, 0);
       } catch (err) {
         busy(btn, false);
@@ -183,6 +236,7 @@ export async function ofrecerView({ root, params }: ViewContext) {
   ];
   return () => {
     offs.forEach((o) => o());
+    picker?.destroy();
     locOff();
   };
 }

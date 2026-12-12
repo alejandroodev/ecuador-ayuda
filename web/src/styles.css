@@ -115,11 +115,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar-in { max-width: 1120px; margin: 0 auto; height: 60px; padding: 0 var(--pad); display: flex; align-items: center; gap: 12px; }
 /* Logo horizontal (corazón + nombre); en modo oscuro, su versión con texto claro. */
 .brand { display: flex; align-items: center; min-height: 44px; flex: none; border-radius: 8px; }
-.brand-logo { height: 40px; width: auto; }
+.brand-logo { height: 32px; width: auto; }
 
 /* Carga inicial: el corazón aparece solo si la página tarda (señal débil) y late despacio. */
 .boot { min-height: 50vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--ink-3); font-size: 15px; opacity: 0; animation: boot-in 0.4s var(--ease) 0.6s forwards; }
-.boot img { width: 72px; height: auto; }
+.boot img { width: 64px; height: auto; }
 @keyframes boot-in { to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   .boot img { animation: latido 1.6s ease-in-out 1s infinite; }
@@ -405,6 +405,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width:
 .photo-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-pick figure, .photos figure, .photos a { position: relative; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: var(--surface-2); flex: none; }
 .photo-pick img, .photos img { width: 100%; height: 100%; object-fit: cover; }
+.photo-pick figure.skel { background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%; }
 .photo-add {
   width: 96px; height: 96px; border-radius: 12px; border: 2px dashed var(--line-strong); display: grid; place-items: center; align-content: center; gap: 4px;
   color: var(--accent-text); font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: center; padding: 6px;
@@ -415,6 +416,15 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width:
 .photo-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .photos { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 600px) { .photos figure, .photos a { width: 132px; height: 132px; } }
+/* Evidencia: miniatura que se amplía al tocarla (solo entonces se descarga la foto completa). */
+.photo-open { all: unset; display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.photo-open:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 12px; }
+.photos figure.is-open { width: 100%; height: auto; }
+.photos figure.is-open .photo-open { cursor: zoom-out; }
+.photos figure.is-open img { height: auto; max-height: 80vh; object-fit: contain; }
+.cm-photos { margin-top: 8px; }
+.cm-photos a { width: 72px; height: 72px; border-radius: 10px; }
+.cm-photos a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- Estados ---------- */
 .empty { text-align: center; padding: 32px 16px; display: grid; gap: 10px; justify-items: center; color: var(--ink-2); }

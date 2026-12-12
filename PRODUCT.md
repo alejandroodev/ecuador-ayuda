@@ -20,7 +20,7 @@ TypeScript en un solo proyecto: API con Hono (portátil entre runtimes), página
 
 ## Product Purpose
 
-Coordinar la ayuda humanitaria de punta a punta: necesidades y donaciones con productos y cantidades, coincidencias por producto, zona y urgencia, compromisos que no prometen más de lo que hay, entregas en uno o varios viajes con recepción parcial, y un seguimiento público por código. Basado en el PRD "Plataforma Nacional de Coordinación de Ayuda Humanitaria en Ecuador" (fases 1 y 2).
+Coordinar la ayuda humanitaria de punta a punta: necesidades y donaciones con productos y cantidades, coincidencias por producto, zona y urgencia, compromisos que no prometen más de lo que hay, entregas en uno o varios viajes con recepción parcial, y un seguimiento público por código.
 
 El éxito es que la ayuda llegue a quien la necesita, sin duplicar ni prometer de más, y que cada parte sepa en qué va su entrega.
 
@@ -41,7 +41,7 @@ Una sola página para pedir, ofrecer, coordinar y comprobar. Se puede publicar s
 - **Con enlace de gestión o cuenta**: aceptar o rechazar ofrecimientos, programar entregas, confirmar lo recibido (también en parte), mensajes, avisos y confirmar que la publicación sigue vigente.
 - **Cuenta**: historial, organizaciones y su equipo, perfil de voluntariado y traslados.
 - **Verificación**: revisa publicaciones, organizaciones y cuentas; nadie verifica lo suyo; todo queda registrado. **Administración**: además cuentas, catálogo e historial.
-- **Fuera de alcance**: fases 3 y 4 del PRD, correos o SMS automáticos, recuperación de contraseña por correo (la administración la restablece) y mensajería en tiempo real (se consulta cada 15 s).
+- **Fuera de alcance**: detección de duplicados, zonas con baja cobertura, API pública e integraciones con otros sistemas, correos o SMS automáticos, recuperación de contraseña por correo (la administración la restablece) y mensajería en tiempo real (se consulta cada 15 s).
 - La página es instalable (PWA) y debe tolerar mala conexión; nunca guarda datos privados sin señal.
 
 ## Brand Commitments

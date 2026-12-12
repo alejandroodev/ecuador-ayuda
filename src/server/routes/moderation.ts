@@ -1,4 +1,4 @@
-// Verificación (PRD 6.8) y denuncias. Nadie verifica lo suyo; cada revisión queda registrada.
+// Verificación y denuncias. Nadie verifica lo suyo; cada revisión queda registrada.
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env.js';

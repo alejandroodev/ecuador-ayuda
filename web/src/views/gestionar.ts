@@ -9,6 +9,7 @@ import {
   URGENCIES,
   URGENCY_LABELS,
   VERIFICATION_LABELS,
+  needsPhoto,
 } from '../../../src/shared/constants';
 import { placeLabel } from '../../../src/shared/territory';
 import {
@@ -52,7 +53,7 @@ import {
   urgencyTag,
   verificationTag,
 } from '../components';
-import { choiceGroup, itemsEditor, optInt, photoPicker, readForm, selectOptions, showFormError, uploadPhotos } from '../forms';
+import { choiceGroup, itemsEditor, optInt, photoPicker, readForm, selectOptions, showFormError, uploadPicked } from '../forms';
 import { links, manageUrl, pathKind, saveLink, type PubKind } from '../links';
 import { state } from '../state';
 import { navigate, type ViewContext } from '../router';
@@ -145,6 +146,18 @@ export async function gestionarView({ root, params, query }: ViewContext) {
     const open = isNeed ? ['abierta', 'parcialmente_cubierta'].includes(p.status) : ['disponible', 'parcialmente_comprometida'].includes(p.status);
 
     const cmText = (c: Commitment) => `${qtyText(c.qty, c.unit)} de ${(isNeed ? c.need_item_label : c.donation_item_label).toLowerCase()}`;
+    // Donación de bienes sin foto (p. ej. la subida falló por la señal): se pide agregarla.
+    const missingPhoto = owner && !isNeed && open && state.config.photos && !p.photos.length && needsPhoto(p.items);
+    // Fotos de lo ofrecido: una vez por publicación, en su primera fila.
+    const photosShown = new Set<string>();
+    const otherPhotos = (c: Commitment) => {
+      const other = otherOf(c);
+      if (!c.other_photos?.length || photosShown.has(other)) return '';
+      photosShown.add(other);
+      return html`<div class="photos cm-photos">${c.other_photos.slice(0, 4).map(
+        (f, i) => html`<a href="/api/files/${f}" target="_blank" rel="noopener" aria-label="Ver la foto ${i + 1} de ${c.other_title} en grande"><img src="/api/files/${f}?min=1" alt="" width="72" height="72" loading="lazy" decoding="async" /></a>`,
+      )}</div>`;
+    };
 
     mount(
       root,
@@ -161,6 +174,11 @@ export async function gestionarView({ root, params, query }: ViewContext) {
                 <p class="small muted">Confirmada ${timeAgo(p.confirmed_at)}. Las publicaciones sin confirmar en 15 días se marcan como «¿Sigue vigente?».</p></div>
               <button class="btn ${p.stale ? 'btn-primary' : 'btn-secondary'} btn-sm" type="button" data-confirm>${icon('check')} Sí, sigue vigente</button>
             </div>`
+          : ''}
+        ${missingPhoto
+          ? html`<div class="card notice-card" role="status"><b>Falta la foto de tu donación</b>
+              <p>Agrega al menos una foto de lo que donas: ayuda a que confíen en tu donación y a ver en qué estado está.</p>
+              <div><button class="btn btn-primary btn-sm" type="button" data-goto-photos>${icon('camera')} Agregar foto</button></div></div>`
           : ''}
         ${lastVerification && (lastVerification.status === 'en_revision' || lastVerification.status === 'rechazada')
           ? html`<div class="card notice-card" role="status"><b>${lastVerification.status === 'rechazada' ? 'La verificación rechazó esta publicación' : 'El equipo de verificación pide más información'}</b>
@@ -190,6 +208,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
                         <span class="row-sub">${isNeed ? 'De' : 'Para'} <a href="#/${otherPath}/${otherOf(c)}">${c.other_title}</a> · ${placeLabel(c.other_province, c.other_canton)} · ${timeAgo(c.created_at)}</span>
                         ${c.other_verification === 'verificada' ? html`<span class="row-tags">${verificationTag('verificada')}</span>` : ''}
                         ${c.message ? html`<p class="quote">${c.message}</p>` : ''}
+                        ${otherPhotos(c)}
                       </div>
                       ${canRespond
                         ? html`<form class="cm-actions" data-accept="${c.id}">
@@ -294,9 +313,10 @@ export async function gestionarView({ root, params, query }: ViewContext) {
             ${state.config.photos && owner
               ? html`<section class="card" aria-labelledby="h-photos">
                   <h2 class="sec-title" id="h-photos">Fotos</h2>
+                  ${missingPhoto ? html`<p class="hint">Obligatoria para donar productos: al menos una foto de lo que donas.</p>` : ''}
                   ${p.photos.length
                     ? html`<div class="photos">${p.photos.map(
-                        (f, i) => html`<figure><img src="/api/files/${f}" alt="Foto ${i + 1}" loading="lazy" />
+                        (f, i) => html`<figure><img src="/api/files/${f}?min=1" alt="Foto ${i + 1}" width="132" height="132" loading="lazy" decoding="async" />
                           <button class="photo-x" type="button" data-photo-del="${f}" aria-label="Quitar la foto ${i + 1}">${icon('x')}</button></figure>`,
                       )}</div>`
                     : ''}
@@ -523,13 +543,11 @@ export async function gestionarView({ root, params, query }: ViewContext) {
         if (ok === null) return;
         void act(btn, () => api.del(`/files/${btn.dataset.photoDel}`), 'Foto quitada.');
       }),
-      on(root, 'click', '[data-photo-upload]', (_e, btn) => {
-        const blobs = picker?.blobs() ?? [];
-        if (!blobs.length) {
-          toast('Primero elige las fotos.', 'error');
-          return;
-        }
-        void act(btn, () => uploadPhotos(kind, id, blobs), 'Fotos subidas.');
+      on(root, 'click', '[data-goto-photos]', () => picker?.focus()),
+      on(root, 'click', '[data-photo-upload]', async (_e, btn) => {
+        if (!picker || !(await uploadPicked(picker, kind, id, btn as HTMLButtonElement))) return;
+        toast('Fotos subidas.');
+        await load();
       }),
     ];
   };

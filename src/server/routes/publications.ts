@@ -1,4 +1,4 @@
-// Necesidades y donaciones (PRD 6.2 y 6.3): comparten casi todo, así que se definen juntas.
+// Necesidades y donaciones: comparten casi todo, así que se definen juntas.
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Actor, AppContext, AppEnv } from '../env.js';
@@ -281,7 +281,7 @@ export function publicationRoutes(kind: PubKind) {
     return { row, actor };
   }
 
-  // Lista pública con filtros (PRD 6.1).
+  // Lista pública con filtros.
   routes.get('/', async (c) => {
     const db = c.get('db');
     await maybeMaintain(db);
@@ -469,10 +469,10 @@ export function publicationRoutes(kind: PubKind) {
     const ko = KINDS[other];
     const items = (await loadItems(db, kind, [id])).get(id) ?? [];
     const photos = (await publicPhotos(db, kind, [id])).get(id) ?? [];
-    const commitments = await db.all<Row>(
+    const commitmentRows = await db.all<Row>(
       `SELECT c.*, ni.label AS need_item_label, ni.unit AS unit, di.label AS donation_item_label,
          o.title AS other_title, o.province_code AS other_province, o.canton_code AS other_canton,
-         o.verification_status AS other_verification, o.status AS other_status
+         o.verification_status AS other_verification, o.status AS other_status, o.hidden AS other_hidden
        FROM commitments c
        JOIN need_items ni ON ni.id = c.need_item_id
        JOIN donation_items di ON di.id = c.donation_item_id
@@ -480,6 +480,10 @@ export function publicationRoutes(kind: PubKind) {
        WHERE c.${k.fk} = ? ORDER BY c.created_at DESC`,
       [id],
     );
+    // Fotos públicas de la otra parte (p. ej. lo que ofrece un donante), para decidir sin salir de aquí.
+    const visibleOthers = commitmentRows.filter((r) => isPublic({ hidden: r.other_hidden, status: r.other_status, verification_status: r.other_verification }));
+    const otherPhotos = await publicPhotos(db, other, [...new Set(visibleOthers.map((r) => String(r[ko.fk])))]);
+    const commitments = commitmentRows.map(({ other_hidden: _h, ...r }) => ({ ...r, other_photos: otherPhotos.get(String(r[ko.fk])) ?? [] }));
     const deliveries = await db.all<Row>(
       `SELECT d.id, d.code, d.status, d.planned_at, d.received_at, d.transport_mode, d.needs_volunteer, d.need_id, d.donation_id,
          d.transporter_user_id, d.created_at, d.updated_at, o.title AS other_title
@@ -667,7 +671,7 @@ export function publicationRoutes(kind: PubKind) {
     });
   });
 
-  // Coincidencias sugeridas (PRD 6.4).
+  // Coincidencias sugeridas.
   routes.get('/:id/matches', async (c) => {
     const db = c.get('db');
     const row = await mustLoad(c, c.req.param('id'));

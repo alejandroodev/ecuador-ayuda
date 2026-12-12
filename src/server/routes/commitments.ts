@@ -1,4 +1,4 @@
-// Compromisos (PRD 6.4 y 6.5): una necesidad puede recibir de varios donantes y una donación
+// Compromisos: una necesidad puede recibir de varios donantes y una donación
 // repartirse entre varias necesidades. Proponer no reserva; aceptar sí, y nunca por encima de lo disponible.
 import { Hono } from 'hono';
 import { z } from 'zod';

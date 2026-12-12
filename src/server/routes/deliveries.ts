@@ -1,4 +1,4 @@
-// Entregas (PRD 6.6): varios viajes por compromiso, despacho y recepción parcial.
+// Entregas: varios viajes por compromiso, despacho y recepción parcial.
 // La recepción solo la confirma quien recibe (o coordinación), y es lo único que cuenta como entregado.
 import { Hono } from 'hono';
 import { z } from 'zod';

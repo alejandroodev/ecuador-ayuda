@@ -14,7 +14,7 @@ import { authRoutes } from './routes/auth.js';
 import { needRoutes, donationRoutes } from './routes/publications.js';
 import { commitmentRoutes } from './routes/commitments.js';
 import { deliveryRoutes, trackRoutes } from './routes/deliveries.js';
-import { fileRoutes, MAX_FILE_BYTES } from './routes/files.js';
+import { fileRoutes, MAX_UPLOAD_BYTES } from './routes/files.js';
 import { reportRoutes, verificationRoutes } from './routes/moderation.js';
 import { orgRoutes } from './routes/organizations.js';
 import { pointRoutes, volunteerRoutes } from './routes/community.js';
@@ -41,7 +41,7 @@ export function createApp(resolve: DepsResolver) {
   // Las fotos llegan como cuerpo binario; todo lo demás es JSON pequeño.
   app.use('/api/*', async (c, next) => {
     const isUpload = c.req.method === 'POST' && new URL(c.req.url).pathname === '/api/files';
-    return bodyLimit({ maxSize: isUpload ? MAX_FILE_BYTES + 1024 : 64 * 1024, onError: tooLarge })(c, next);
+    return bodyLimit({ maxSize: isUpload ? MAX_UPLOAD_BYTES : 64 * 1024, onError: tooLarge })(c, next);
   });
   app.use('/api/*', async (c, next) => {
     const { db, config, files } = await resolve(c);

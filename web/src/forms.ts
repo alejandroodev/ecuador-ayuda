@@ -268,58 +268,115 @@ async function loadBitmap(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
-/** Recomprime en el teléfono: JPEG de hasta 1600 px y ~1,4 MB. Así se borran los datos GPS/EXIF. */
-export async function compressImage(file: Blob, maxSide = 1600, maxBytes = 1_400_000): Promise<Blob> {
+/** Foto lista para subir: la reducida y su miniatura (para listas y fichas). */
+export interface PreparedPhoto {
+  photo: Blob;
+  thumb: Blob | null;
+}
+
+const PHOTO_SIDE = 1280; // de sobra para verla en un teléfono
+const PHOTO_MAX_BYTES = 500_000;
+const THUMB_SIDE = 360; // miniaturas de 96-132 px a 2x-3x
+const THUMB_MAX_BYTES = 100_000;
+
+let webpSupport: boolean | null = null;
+/** WebP pesa ~30 % menos que JPEG; Safari no lo codifica y usa JPEG. */
+function canEncodeWebp(): boolean {
+  if (webpSupport === null) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    webpSupport = c.toDataURL('image/webp').startsWith('data:image/webp');
+  }
+  return webpSupport;
+}
+
+async function encode(canvas: HTMLCanvasElement, qualities: number[], maxBytes: number): Promise<Blob | null> {
+  const type = canEncodeWebp() ? 'image/webp' : 'image/jpeg';
+  for (const q of qualities) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, q));
+    if (blob && blob.size <= maxBytes) return blob;
+  }
+  return null;
+}
+
+function drawScaled(source: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w));
+  canvas.height = Math.max(1, Math.round(h));
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/**
+ * Recomprime en el teléfono (así se borran los datos GPS/EXIF): hasta 1280 px y ~500 KB en WebP
+ * (JPEG si el navegador no lo codifica), más una miniatura de 360 px de ~20 KB sacada de la foto ya
+ * reducida, sin volver a decodificar el original. El original se libera enseguida (teléfonos con poca memoria).
+ */
+export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
   const img = await loadBitmap(file);
-  const w0 = 'naturalWidth' in img ? img.naturalWidth : img.width;
-  const h0 = 'naturalHeight' in img ? img.naturalHeight : img.height;
-  let scale = Math.min(1, maxSide / Math.max(w0, h0));
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(w0 * scale));
-    canvas.height = Math.max(1, Math.round(h0 * scale));
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    for (const q of [0.82, 0.7, 0.6]) {
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', q));
-      if (blob && blob.size <= maxBytes) return blob;
+  try {
+    const w0 = 'naturalWidth' in img ? img.naturalWidth : img.width;
+    const h0 = 'naturalHeight' in img ? img.naturalHeight : img.height;
+    let scale = Math.min(1, PHOTO_SIDE / Math.max(w0, h0));
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const canvas = drawScaled(img, w0 * scale, h0 * scale);
+      const photo = await encode(canvas, [0.72, 0.62, 0.52], PHOTO_MAX_BYTES);
+      if (photo) {
+        const t = Math.min(1, THUMB_SIDE / Math.max(canvas.width, canvas.height));
+        const thumb = await encode(drawScaled(canvas, canvas.width * t, canvas.height * t), [0.6, 0.45], THUMB_MAX_BYTES);
+        canvas.width = canvas.height = 0; // libera la memoria del lienzo
+        return { photo, thumb };
+      }
+      canvas.width = canvas.height = 0;
+      scale *= 0.8;
     }
-    scale *= 0.75;
+  } finally {
+    if ('close' in img) img.close();
   }
   throw new Error('No pudimos reducir la foto. Prueba con otra.');
 }
 
-/** Selector de fotos con vista previa. Las fotos se recomprimen al elegirlas. */
+/** Selector de fotos con vista previa (de la miniatura). Las fotos se recomprimen al elegirlas. */
 export function photoPicker(container: HTMLElement, max: number, label = 'Agregar fotos') {
-  const blobs: { blob: Blob; url: string }[] = [];
+  const blobs: (PreparedPhoto & { url: string })[] = [];
+  let preparing = 0;
   const draw = () => {
+    const room = max - blobs.length - preparing;
     mount(
       container,
-      html`<div class="photo-pick">
+      html`<div class="photo-pick" aria-busy="${preparing ? 'true' : 'false'}">
         ${blobs.map(
-          (b, i) => html`<figure><img src="${b.url}" alt="Foto ${i + 1} elegida" />
+          (b, i) => html`<figure><img src="${b.url}" alt="Foto ${i + 1} elegida" decoding="async" />
             <button class="photo-x" type="button" data-photo-remove="${i}" aria-label="Quitar la foto ${i + 1}">${icon('x')}</button></figure>`,
         )}
-        ${blobs.length < max
+        ${Array.from({ length: preparing }, () => html`<figure class="skel" aria-hidden="true"></figure>`)}
+        ${room > 0
           ? html`<label class="photo-add">${icon('camera')}<span>${label}</span>
               <input type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple data-photo-input class="sr" /></label>`
           : ''}
       </div>
-      <p class="hint">Hasta ${max} fotos. Evita mostrar caras, documentos o placas. Las reducimos en tu teléfono antes de enviarlas.</p>`,
+      <p class="hint" role="status">${preparing ? (preparing === 1 ? 'Preparando la foto…' : `Preparando ${preparing} fotos…`) : `Hasta ${max} fotos. Evita mostrar caras, documentos o placas. Las reducimos en tu teléfono antes de enviarlas.`}</p>`,
     );
   };
   draw();
   const offs = [
     on(container, 'change', '[data-photo-input]', async (_e, input) => {
-      const files = Array.from((input as HTMLInputElement).files ?? []).slice(0, max - blobs.length);
+      const files = Array.from((input as HTMLInputElement).files ?? []).slice(0, max - blobs.length - preparing);
+      preparing += files.length;
+      draw();
+      // Una por una: en teléfonos con poca memoria, dos fotos grandes a la vez pueden cerrar la página.
       for (const f of files) {
         try {
-          const blob = await compressImage(f);
-          blobs.push({ blob, url: URL.createObjectURL(blob) });
+          const p = await preparePhoto(f);
+          blobs.push({ ...p, url: URL.createObjectURL(p.thumb ?? p.photo) });
         } catch (err) {
           toast((err as Error).message, 'error');
         }
+        preparing--;
+        draw();
       }
-      draw();
     }),
     on(container, 'click', '[data-photo-remove]', (_e, btn) => {
       const i = Number(btn.dataset.photoRemove);
@@ -329,9 +386,20 @@ export function photoPicker(container: HTMLElement, max: number, label = 'Agrega
     }),
   ];
   return {
-    blobs: () => blobs.map((b) => b.blob),
-    clear: () => {
-      blobs.splice(0).forEach((b) => URL.revokeObjectURL(b.url));
+    blobs: (): PreparedPhoto[] => blobs.map(({ photo, thumb }) => ({ photo, thumb })),
+    /** Fotos que todavía se están reduciendo. */
+    preparing: () => preparing,
+    focus: () => {
+      container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $<HTMLInputElement>('[data-photo-input]', container)?.focus({ preventScroll: true });
+    },
+    /** Deja solo estas fotos (las que no se pudieron subir), para reintentarlas. */
+    keepOnly: (keep: PreparedPhoto[]) => {
+      for (let i = blobs.length - 1; i >= 0; i--) {
+        if (keep.some((k) => k.photo === blobs[i].photo)) continue;
+        URL.revokeObjectURL(blobs[i].url);
+        blobs.splice(i, 1);
+      }
       draw();
     },
     destroy: () => {
@@ -341,18 +409,79 @@ export function photoPicker(container: HTMLElement, max: number, label = 'Agrega
   };
 }
 
-/** Sube fotos una por una; devuelve cuántas se subieron. */
-export async function uploadPhotos(entity: 'need' | 'donation' | 'delivery', id: string, blobs: Blob[]): Promise<number> {
-  let ok = 0;
-  for (const b of blobs) {
+/**
+ * Sube fotos una por una (cada una con su miniatura, en una sola petición).
+ * Devuelve las que no se pudieron subir, para ofrecer reintentarlas sin volver a elegirlas.
+ */
+export async function uploadPhotos(entity: 'need' | 'donation' | 'delivery', id: string, photos: PreparedPhoto[]): Promise<PreparedPhoto[]> {
+  const failed: PreparedPhoto[] = [];
+  let lastError = '';
+  for (const p of photos) {
+    const ext = (b: Blob) => (b.type === 'image/webp' ? 'webp' : 'jpg');
+    const form = new FormData();
+    form.append('foto', p.photo, `foto.${ext(p.photo)}`);
+    if (p.thumb) form.append('miniatura', p.thumb, `miniatura.${ext(p.thumb)}`);
     try {
-      await api.upload(`/files?entity_type=${entity}&entity_id=${encodeURIComponent(id)}`, b);
-      ok++;
+      await api.upload(`/files?entity_type=${entity}&entity_id=${encodeURIComponent(id)}`, form);
     } catch (err) {
-      toast((err as Error).message, 'error', 6000);
+      failed.push(p);
+      lastError = (err as Error).message;
     }
   }
-  return ok;
+  if (lastError) toast(lastError, 'error', 6000);
+  return failed;
+}
+
+export type PhotoPicker = ReturnType<typeof photoPicker>;
+
+/**
+ * Sube lo elegido en un selector y deja en él solo lo que falló, para reintentar con el mismo botón
+ * sin duplicar lo que ya subió. Devuelve true si no quedó nada por subir.
+ */
+export async function uploadPicked(picker: PhotoPicker, entity: 'need' | 'donation' | 'delivery', id: string, btn: HTMLButtonElement | null): Promise<boolean> {
+  const photos = picker.blobs();
+  if (!photos.length) {
+    toast(picker.preparing() ? 'Espera a que termine de preparar la foto.' : 'Primero elige las fotos.', 'error');
+    return false;
+  }
+  busy(btn);
+  const failed = await uploadPhotos(entity, id, photos);
+  picker.keepOnly(failed);
+  busy(btn, false);
+  if (failed.length && failed.length < photos.length) {
+    toast(`Se subieron ${photos.length - failed.length}. Toca de nuevo para reintentar ${failed.length === 1 ? 'la que falta' : `las ${failed.length} que faltan`}.`, 'error', 7000);
+  }
+  return !failed.length;
+}
+
+/**
+ * Aviso de fotos que no se subieron, con un botón para reintentar las mismas (sin volver a elegirlas).
+ * Para mala señal: la publicación ya existe; solo faltan sus fotos.
+ */
+export function photoRetry(
+  container: HTMLElement,
+  entity: 'need' | 'donation',
+  id: string,
+  failed: PreparedPhoto[],
+  manageHref: string,
+): () => void {
+  let pending = failed;
+  const draw = () =>
+    mount(
+      container,
+      pending.length
+        ? html`<div class="notice warn" role="alert">${icon('camera')}<div>
+            <p><b>${pending.length === 1 ? 'Una foto no se pudo subir.' : `${pending.length} fotos no se pudieron subir.`}</b> Puede ser la señal. Reintenta aquí o agrégalas después desde <a href="${manageHref}">Gestionar</a>.</p>
+            <button class="btn btn-secondary btn-sm" type="button" data-photo-retry>${icon('camera')} Reintentar subir ${pending.length === 1 ? 'la foto' : 'las fotos'}</button>
+          </div></div>`
+        : html`<p class="notice" role="status">${icon('check')}<span>Listo: las fotos se subieron.</span></p>`,
+    );
+  draw();
+  return on(container, 'click', '[data-photo-retry]', async (_e, btn) => {
+    busy(btn as HTMLButtonElement);
+    pending = await uploadPhotos(entity, id, pending);
+    draw();
+  });
 }
 
 // ---------- Ubicación en el mapa ----------

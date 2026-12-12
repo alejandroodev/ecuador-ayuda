@@ -38,7 +38,7 @@ import {
   transportLabel,
   unitLabel,
 } from '../components';
-import { choiceGroup, photoPicker, readForm, selectOptions, showFormError, uploadPhotos } from '../forms';
+import { choiceGroup, photoPicker, readForm, selectOptions, showFormError, uploadPicked } from '../forms';
 import { state } from '../state';
 import { navigate, type ViewContext } from '../router';
 
@@ -273,7 +273,10 @@ export function entregaView({ root, params }: ViewContext) {
                 </details>`
               : ''}
             <section class="card" aria-labelledby="h-ev"><h2 class="sec-title" id="h-ev">Evidencias</h2>
-              <div class="photos" data-ev-photos>${d.photos.map((f, i) => html`<figure><img alt="Evidencia ${i + 1}" data-private="${f}" /></figure>`)}</div>
+              <div class="photos" data-ev-photos>${d.photos.map(
+                (f, i) =>
+                  html`<figure><button class="photo-open" type="button" data-ev-open="${f}" aria-expanded="false" aria-label="Ampliar la evidencia ${i + 1}"><img alt="Evidencia ${i + 1}" data-private="${f}" width="132" height="132" decoding="async" /></button></figure>`,
+              )}</div>
               ${!d.photos.length ? html`<p class="muted small">Sin fotos todavía. Una foto de la entrega ayuda a dar confianza (evita caras y documentos).</p>` : ''}
               ${state.config.photos && v.can_update ? html`<div data-ev-picker></div><button class="btn btn-secondary btn-sm" type="button" data-ev-upload>${icon('camera')} Subir fotos elegidas</button>` : ''}
               <p class="hint">${icon('lock', 'inline-ico')} Las evidencias solo las ven las partes y el equipo de verificación.</p>
@@ -302,15 +305,35 @@ export function entregaView({ root, params }: ViewContext) {
         </div>`,
     );
 
-    // Fotos privadas: se piden con la sesión o el enlace de gestión.
+    // Fotos privadas: se piden con la sesión o el enlace de gestión. Primero la miniatura;
+    // la foto completa solo si se toca para ampliarla.
     for (const img of $$<HTMLImageElement>('img[data-private]', root)) {
-      void privateImageUrl(img.dataset.private!)
+      void privateImageUrl(img.dataset.private!, true)
         .then((u) => {
           blobUrls.push(u);
           img.src = u;
         })
         .catch(() => (img.alt = 'No se pudo cargar la foto'));
     }
+    const openEvidence = async (_e: Event, btn: HTMLElement) => {
+      const fig = btn.closest('figure')!;
+      const img = btn.querySelector('img')!;
+      const open = !fig.classList.contains('is-open');
+      if (open && !btn.dataset.full) {
+        try {
+          const u = await privateImageUrl(btn.dataset.evOpen!);
+          blobUrls.push(u);
+          img.src = u;
+          btn.dataset.full = '1';
+        } catch {
+          toast('No se pudo cargar la foto completa.', 'error');
+          return;
+        }
+      }
+      fig.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', `${open ? 'Achicar' : 'Ampliar'} la ${img.alt.toLowerCase()}`);
+    };
     const pbox = $('[data-ev-picker]', root);
     if (pbox) picker = photoPicker(pbox, 6, 'Agregar evidencias');
 
@@ -330,6 +353,7 @@ export function entregaView({ root, params }: ViewContext) {
 
     offs = [
       bindCopy(root),
+      on(root, 'click', '[data-ev-open]', (e, btn) => void openEvidence(e, btn)),
       on<SubmitEvent>(root, 'submit', '[data-receive]', (e, form) => {
         e.preventDefault();
         const lines = readLines(form);
@@ -368,13 +392,10 @@ export function entregaView({ root, params }: ViewContext) {
         if (ok === null) return;
         void act(btn, () => api.post(`/deliveries/${id}/release`), 'Dejaste el traslado.');
       }),
-      on(root, 'click', '[data-ev-upload]', (_e, btn) => {
-        const blobs = picker?.blobs() ?? [];
-        if (!blobs.length) {
-          toast('Primero elige las fotos.', 'error');
-          return;
-        }
-        void act(btn, () => uploadPhotos('delivery', id, blobs), 'Evidencias subidas.');
+      on(root, 'click', '[data-ev-upload]', async (_e, btn) => {
+        if (!picker || !(await uploadPicked(picker, 'delivery', id, btn as HTMLButtonElement))) return;
+        toast('Evidencias subidas.');
+        void load();
       }),
     ];
   };

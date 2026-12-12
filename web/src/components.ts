@@ -201,10 +201,12 @@ export function pageHead(title: string, sub?: string | Html, actions?: Html): Ht
   return html`<div class="page-head"><div><h1>${title}</h1>${sub ? html`<p>${sub}</p>` : ''}</div>${actions ?? ''}</div>`;
 }
 
+/** Miniaturas (`?min=1`, ~20 KB); la foto completa solo se descarga al abrirla. */
 export function photoGallery(ids: string[], alt = 'Foto de la publicación'): Html {
   if (!ids.length) return html``;
   return html`<div class="photos">${ids.map(
-    (id, i) => html`<a href="/api/files/${id}" target="_blank" rel="noopener"><img src="/api/files/${id}" alt="${alt} ${i + 1}" loading="lazy" decoding="async" /></a>`,
+    (id, i) =>
+      html`<a href="/api/files/${id}" target="_blank" rel="noopener"><img src="/api/files/${id}?min=1" alt="${alt} ${i + 1}" width="132" height="132" loading="lazy" decoding="async" /></a>`,
   )}</div>`;
 }
 

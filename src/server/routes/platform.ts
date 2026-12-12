@@ -1,4 +1,4 @@
-// Catálogo, estadísticas públicas (PRD 6.10), mapa nacional (6.1), panel personal y administración.
+// Catálogo, estadísticas públicas, mapa nacional, panel personal y administración.
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Actor, AppEnv } from '../env.js';
