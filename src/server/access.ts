@@ -60,6 +60,36 @@ export function ownsPub(a: Actor, p: Owned | null | undefined): boolean {
   return false;
 }
 
+/**
+ * ¿Puede ver las cantidades del inventario de los centros? Coordinación y quien gestiona una
+ * necesidad abierta (para saber cuánto pedir). Se calcula una vez por petición.
+ */
+export async function seesStock(c: AppContext): Promise<boolean> {
+  const a = await getActor(c);
+  if (a.isStaff) return true;
+  const conds: string[] = [];
+  const params: string[] = [];
+  if (a.user) {
+    conds.push('owner_user_id = ?');
+    params.push(a.user.id);
+  }
+  const orgs = [...a.orgs.keys()];
+  if (orgs.length) {
+    conds.push(`org_id IN (${orgs.map(() => '?').join(', ')})`);
+    params.push(...orgs);
+  }
+  const hashes = [...a.tokenHashes];
+  if (hashes.length) {
+    conds.push(`manage_token_hash IN (${hashes.map(() => '?').join(', ')})`);
+    params.push(...hashes);
+  }
+  if (!conds.length) return false;
+  const row = await c
+    .get('db')
+    .get(`SELECT 1 AS ok FROM needs WHERE hidden = 0 AND status IN ('abierta', 'parcialmente_cubierta') AND (${conds.join(' OR ')}) LIMIT 1`, params);
+  return Boolean(row);
+}
+
 /** Dueño o personal de coordinación (verificadores y administradores). */
 export const canCoordinate = (a: Actor, p: Owned | null | undefined) => a.isStaff || ownsPub(a, p);
 

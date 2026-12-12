@@ -2,9 +2,9 @@
 // solo envío (una donación con lo que se da, repartida entre las necesidades que se eligen).
 import { MAX_PHOTOS, needsPhoto } from '../../../src/shared/constants';
 import { getProvince, placeLabel } from '../../../src/shared/territory';
-import { $, $$, busy, fmtNum, html, listen, mount, on, timeAgo, whatsappUrl, type Html } from '../dom';
+import { $, $$, busy, fmtNum, html, listen, mount, on, timeAgo, toast, whatsappUrl, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, sendKey, type Pub, type PubItem } from '../api';
+import { api, ApiError, sendKey, type MyInventory, type Pub, type PubItem } from '../api';
 import {
   backLink,
   bindCopy,
@@ -22,7 +22,7 @@ import {
   urgencyTag,
 } from '../components';
 import { mountTurnstile, photoPicker, photoRetry, provinceOptions, readForm, showFormError, uploadPhotos, type PreparedPhoto } from '../forms';
-import { bindDonor, donorDefaults, donorFields, donorPayload, rememberDonor } from '../donor';
+import { applyStock, bindDonor, donorDefaults, donorFields, donorPayload, loadMyInventories, rememberDonor, sourceChoice, stockKey } from '../donor';
 import { links, manageUrl, saveLink } from '../links';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
 import { navigate, type ViewContext } from '../router';
@@ -170,6 +170,7 @@ export async function zonaView({ root, params }: ViewContext) {
       <form class="zone-form" data-zone-help novalidate>
         <div class="stack" data-phase="pick">
           <p class="muted zone-intro">Escribe cuánto das a cada necesidad; deja en 0 lo que no tengas. Al final envías todo junto, una sola vez.</p>
+          <div data-source></div>
           ${[...groups.entries()].map(
             ([loc, list]) => html`<section class="stack-tight" aria-label="${loc}">
               <h2 class="zone-loc">${icon('pin')} ${loc}</h2>
@@ -182,8 +183,8 @@ export async function zonaView({ root, params }: ViewContext) {
                   </header>
                   <div>${n.items.filter((it) => pendingOf(it) > 0).map(
                     (it) => html`<label class="offer-line">
-                      <span><b>${it.label}</b><span class="row-sub">Faltan ${fmtNum(pendingOf(it))} ${unitLabel(it.unit)}</span></span>
-                      <span class="qty-field"><input class="input num" type="number" min="0" max="${pendingOf(it)}" step="1" value="0" inputmode="numeric" data-item="${it.id}" data-unit="${it.unit}" aria-label="Cuánto das de ${it.label} a ${n.title}" /> <span>${unitLabel(it.unit)}</span></span>
+                      <span><b>${it.label}</b><span class="row-sub" data-sub="Faltan ${fmtNum(pendingOf(it))} ${unitLabel(it.unit)}">Faltan ${fmtNum(pendingOf(it))} ${unitLabel(it.unit)}</span></span>
+                      <span class="qty-field"><input class="input num" type="number" min="0" max="${pendingOf(it)}" step="1" value="0" inputmode="numeric" data-item="${it.id}" data-unit="${it.unit}" data-key="${stockKey(it)}" data-pending="${pendingOf(it)}" aria-label="Cuánto das de ${it.label} a ${n.title}" /> <span>${unitLabel(it.unit)}</span></span>
                     </label>`,
                   )}</div>
                   <div><button class="btn btn-ghost btn-sm" type="button" data-fill-need="${n.id}">Dar todo lo que falta aquí</button></div>
@@ -199,6 +200,8 @@ export async function zonaView({ root, params }: ViewContext) {
         <div class="card form form-page" data-phase="details" hidden>
           <h2 class="step-title" tabindex="-1" data-details-title>Revisa y envía</h2>
           <dl class="review-list" data-zone-review></dl>
+          <p class="notice" data-inv-note hidden>${icon('box')}<span data-inv-text></span></p>
+          <div class="stack" data-new-only>
           ${state.config.photos
             ? html`<fieldset class="stack-tight">
                 <legend class="group-title">Foto de lo que das</legend>
@@ -207,6 +210,7 @@ export async function zonaView({ root, params }: ViewContext) {
               </fieldset>`
             : ''}
           ${donorFields(donor, { next: `/zona/${prov}/${canton}`, messageLabel: 'Mensaje para quienes publicaron', messagePlaceholder: 'Ej.: Llevo todo el sábado en la mañana en una camioneta.' })}
+          </div>
           <div class="wizard-nav">
             <button class="btn btn-secondary" type="button" data-back>${icon('back')} Atrás</button>
             <button class="btn btn-primary" type="submit" data-submit>${icon('heart')} Enviar</button>
@@ -221,6 +225,13 @@ export async function zonaView({ root, params }: ViewContext) {
   const picker = pbox ? photoPicker(pbox, MAX_PHOTOS, 'Agregar foto') : null;
   let turnstile: Promise<() => string | undefined> | null = null;
   const byId = new Map(needs.map((n) => [n.id, n]));
+  // Quien lleva el inventario de un centro puede dar desde ahí: las cantidades se ajustan a lo que tiene.
+  let invs: MyInventory[] = [];
+  const source = () => invs.find((i) => i.donation_id === (form.elements.namedItem('source') as RadioNodeList | null)?.value) ?? null;
+  void loadMyInventories().then((list) => {
+    invs = list;
+    if (invs.length) mount($('[data-source]', form)!, sourceChoice(invs));
+  });
 
   /** Lo elegido, por necesidad. */
   const chosen = () =>
@@ -283,9 +294,17 @@ export async function zonaView({ root, params }: ViewContext) {
     listen(form, 'input', (e) => {
       if ((e.target as HTMLElement).matches('input[data-item]')) refreshBar();
     }),
+    listen(form, 'change', (e) => {
+      if ((e.target as HTMLInputElement).name !== 'source') return;
+      const inv = source();
+      applyStock(form, inv);
+      $('[data-inv-note]', form)!.hidden = !inv;
+      if (inv) $('[data-inv-text]', form)!.textContent = `Das desde el inventario de ${inv.point_name}: no hace falta foto ni tus datos.`;
+      refreshBar();
+    }),
     on(form, 'click', '[data-fill-need]', (_e, btn) => {
       const card = btn.closest('[data-need]')!;
-      $$<HTMLInputElement>('input[data-item]', card).forEach((i) => (i.value = i.max));
+      $$<HTMLInputElement>('input[data-item]', card).forEach((i) => (i.value = i.disabled ? '0' : i.max));
       refreshBar();
     }),
     on(form, 'click', '[data-continue]', () => {
@@ -308,6 +327,24 @@ export async function zonaView({ root, params }: ViewContext) {
       const c = chosen();
       if (!c.length) {
         showPhase('pick');
+        return;
+      }
+      const inv = source();
+      if (inv) {
+        const btn = $<HTMLButtonElement>('[data-submit]', form);
+        busy(btn);
+        try {
+          await api.post(
+            '/commitments/offer-from',
+            { from_donation_id: inv.donation_id, offers: c.map((o) => ({ need_id: o.need.id, lines: o.lines.map((l) => ({ need_item_id: l.need_item_id, qty: l.qty })) })) },
+            { key: sendKey(form, 'inv') },
+          );
+          toast(`Ofrecido desde el inventario de ${inv.point_name} a ${c.length === 1 ? '1 necesidad' : `${c.length} necesidades`}.`);
+          navigate(`/gestionar/donacion/${inv.donation_id}`);
+        } catch (err) {
+          busy(btn, false);
+          showFormError(form, err instanceof ApiError ? err.message : 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.');
+        }
         return;
       }
       if (picker?.preparing()) {

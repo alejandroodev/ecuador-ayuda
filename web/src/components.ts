@@ -92,6 +92,12 @@ export function publisherText(p: Publisher): Html {
 // ---------- Cantidades ----------
 /** Barra de avance de un producto: recibido (lleno), comprometido (claro) y lo que falta. */
 export function itemProgress(kind: 'need' | 'donation', it: PubItem): Html {
+  // Inventario de un centro, visto por el público: se dice qué hay, no cuánto.
+  if (it.qty_hidden) {
+    return html`<div class="item"><div class="item-head">
+      <span class="item-name">${catIcon(it.category)}<span>${it.label}</span></span>
+      <span class="item-qty">Hay disponible</span></div></div>`;
+  }
   const total = kind === 'need' ? (it.qty_requested ?? 0) : (it.qty_available ?? 0);
   const done = kind === 'need' ? (it.qty_received ?? 0) : (it.qty_delivered ?? 0);
   const committed = it.qty_committed;
@@ -136,7 +142,7 @@ export function pubRow(p: Pub): Html {
       <span class="row-sub">${itemsSummary(p.items)}</span>
       <span class="row-sub">${[placeOf(p), timeAgo(p.created_at)].filter(Boolean).join(' · ')}</span>
       <span class="row-tags">
-        ${p.kind === 'need' ? urgencyTag(p.urgency) : html`<span class="tag">${deliveryModeLabel(p.delivery_mode ?? '')}</span>`}
+        ${p.kind === 'need' ? urgencyTag(p.urgency) : p.inventory ? html`<span class="tag blue">${icon('box')} Centro de acopio</span>` : html`<span class="tag">${deliveryModeLabel(p.delivery_mode ?? '')}</span>`}
         ${p.status !== 'abierta' && p.status !== 'disponible' ? pubStatusTag(p.kind, p.status) : ''}
         ${p.verification_status === 'verificada' ? verificationTag('verificada') : ''}
         ${p.stale ? staleTag() : ''}

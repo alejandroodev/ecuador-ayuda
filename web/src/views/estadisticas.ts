@@ -32,7 +32,8 @@ export function estadisticasView({ root, query }: ViewContext) {
     const cats = [...s.by_category].sort((a, b) => b.needs_open - a.needs_open);
     const maxCat = Math.max(0, ...cats.map((c) => c.needs_open));
     const maxCatRec = Math.max(0, ...cats.map((c) => c.deliveries_received));
-    const units = s.by_unit.filter((u) => u.pending || u.offered || u.committed || u.received);
+    const units = s.by_unit.filter((u) => u.pending || u.offered || u.committed || u.received || u.distributed);
+    const anyDistributed = units.some((u) => u.distributed);
     mount(
       box,
       html`<section class="stat-tiles" aria-label="Resumen${s.province ? ` de ${provinceName(s.province)}` : ''}">
@@ -42,6 +43,7 @@ export function estadisticasView({ root, query }: ViewContext) {
           <div class="stat-tile"><b class="num">${fmtNum(s.donations.available)}</b><span>${s.donations.available === 1 ? 'donación disponible' : 'donaciones disponibles'}</span></div>
           <div class="stat-tile"><b class="num">${fmtNum(s.deliveries.completed)}</b><span>${s.deliveries.completed === 1 ? 'entrega recibida' : 'entregas recibidas'}</span></div>
           <div class="stat-tile"><b class="num">${fmtNum(s.deliveries.active)}</b><span>entregas en curso</span></div>
+          ${s.deliveries.distributed_at_points ? html`<div class="stat-tile"><b class="num">${fmtNum(s.deliveries.distributed_at_points)}</b><span>${s.deliveries.distributed_at_points === 1 ? 'reparto en centros de acopio' : 'repartos en centros de acopio'}</span></div>` : ''}
           <div class="stat-tile"><b class="num">${fmtNum(s.organizations.verified)}</b><span>${s.organizations.verified === 1 ? 'organización verificada' : 'organizaciones verificadas'}</span></div>
           <div class="stat-tile"><b class="num">${fmtNum(s.volunteers)}</b><span>${s.volunteers === 1 ? 'persona voluntaria' : 'personas voluntarias'}</span></div>
         </section>
@@ -79,10 +81,10 @@ export function estadisticasView({ root, query }: ViewContext) {
           ${units.length
             ? html`<div class="table-wrap"><table class="table">
                 <caption class="sr">Cantidades pedidas, ofrecidas, comprometidas y recibidas por unidad</caption>
-                <thead><tr><th scope="col">Unidad</th><th scope="col" class="num">Falta</th><th scope="col" class="num">Ofrecido</th><th scope="col" class="num">Comprometido</th><th scope="col" class="num">Recibido</th></tr></thead>
+                <thead><tr><th scope="col">Unidad</th><th scope="col" class="num">Falta</th><th scope="col" class="num">Ofrecido</th><th scope="col" class="num">Comprometido</th><th scope="col" class="num">Recibido</th>${anyDistributed ? html`<th scope="col" class="num">Repartido en centros</th>` : ''}</tr></thead>
                 <tbody>${units.map(
                   (u) => html`<tr><th scope="row">${unitLabel(u.unit)}</th><td class="num">${fmtNum(u.pending)}</td><td class="num">${fmtNum(u.offered)}</td>
-                    <td class="num">${fmtNum(u.committed)}</td><td class="num"><b>${fmtNum(u.received)}</b></td></tr>`,
+                    <td class="num">${fmtNum(u.committed)}</td><td class="num"><b>${fmtNum(u.received)}</b></td>${anyDistributed ? html`<td class="num"><b>${fmtNum(u.distributed ?? 0)}</b></td>` : ''}</tr>`,
                 )}</tbody></table></div>`
             : html`<p class="pad muted">Aún no hay cantidades registradas.</p>`}
         </section>

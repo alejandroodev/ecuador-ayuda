@@ -19,6 +19,7 @@ import {
 } from './forms';
 import { rememberData, rememberOff, savedData, type PubData } from './remember';
 import { state } from './state';
+import { api, type MyInventory } from './api';
 
 export interface DonorDefaults {
   saved: PubData;
@@ -188,4 +189,60 @@ export function rememberDonor(v: Record<string, string>) {
     },
     v.remember === 'on',
   );
+}
+
+// ---------- Dar desde el inventario de un centro ----------
+/** Inventarios que lleva la persona (si es parte de la organización de un centro). */
+export async function loadMyInventories(): Promise<MyInventory[]> {
+  if (!state.user || (!state.orgs.length && state.user.role !== 'admin' && state.user.role !== 'verificador')) return [];
+  try {
+    return (await api.get<{ items: MyInventory[] }>('/points/inventories/mine')).items.filter((i) => i.items.length);
+  } catch {
+    return [];
+  }
+}
+
+/** Mismo producto en la misma unidad (como lo empareja el servidor). */
+export const stockKey = (it: { product_id: string | null; label: string; unit: string }) => `${it.product_id ?? it.label.trim().toLowerCase()}|${it.unit}`;
+
+/** "¿Desde dónde das?": algo nuevo o el inventario de un centro. */
+export function sourceChoice(invs: MyInventory[]): Html {
+  return choiceGroup(
+    'source',
+    '¿Desde dónde das?',
+    [{ value: '', label: 'Algo nuevo' }, ...invs.map((i) => ({ value: i.donation_id, label: `Inventario de ${i.point_name}` }))],
+    '',
+    true,
+    'group-title',
+  );
+}
+
+/**
+ * Ajusta las cantidades a lo que hay en el inventario elegido (o las devuelve a lo que falta).
+ * Cada campo lleva data-key (producto y unidad) y data-pending; su texto, [data-sub].
+ */
+export function applyStock(form: HTMLElement, inv: MyInventory | null) {
+  const stock = new Map((inv?.items ?? []).map((i) => [stockKey(i), i.free]));
+  for (const input of $$<HTMLInputElement>('input[data-key]', form)) {
+    const pending = Number(input.dataset.pending);
+    const line = input.closest('.offer-line');
+    const sub = line ? $<HTMLElement>('[data-sub]', line) : null;
+    if (!inv) {
+      input.max = String(pending);
+      input.disabled = false;
+      if (sub) sub.textContent = sub.dataset.sub ?? '';
+      line?.classList.remove('is-off');
+      continue;
+    }
+    const have = stock.get(input.dataset.key!) ?? 0;
+    const max = Math.min(pending, have);
+    input.max = String(max);
+    input.disabled = max <= 0;
+    if (Number(input.value) > max) input.value = String(Math.max(0, max));
+    line?.classList.toggle('is-off', max <= 0);
+    const unit = input.parentElement?.querySelector('span')?.textContent?.trim() ?? '';
+    if (sub) sub.textContent = max > 0 ? `${sub.dataset.sub} · tienes ${have} ${unit}`.trim() : 'No lo tienes en el inventario';
+  }
+  // Lo de publicar algo nuevo (foto, lugar, contacto) no hace falta al dar desde el inventario.
+  for (const el of $$<HTMLElement>('[data-new-only]', form)) el.hidden = Boolean(inv);
 }

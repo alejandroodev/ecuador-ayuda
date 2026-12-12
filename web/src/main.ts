@@ -20,6 +20,7 @@ const publicar = () => import('./views/publicar');
 const organizaciones = () => import('./views/organizaciones');
 const entrega = () => import('./views/entrega');
 const centro = () => import('./views/centro');
+const inventario = () => import('./views/inventario');
 const mensajes = () => import('./views/mensajes');
 const zonas = () => import('./views/zonas');
 const cuenta = () => import('./views/cuenta');
@@ -55,6 +56,9 @@ route('/organizacion/:id/editar', 'organizaciones', 'Editar organización', lazy
 route('/centro/nuevo', 'mapa', 'Agregar centro', lazy(centro, (m) => m.centroFormView));
 route('/centro/:id', 'mapa', 'Centro', lazy(centro, (m) => m.centroView));
 route('/centro/:id/editar', 'mapa', 'Editar centro', lazy(centro, (m) => m.centroFormView));
+route('/centro/:id/inventario', 'mapa', 'Inventario', lazy(inventario, (m) => m.inventarioView));
+route('/centro/:id/entrada', 'mapa', 'Registrar entrada', lazy(inventario, (m) => m.entradaView));
+route('/centro/:id/salida', 'mapa', 'Registrar salida', lazy(inventario, (m) => m.salidaView));
 route('/estadisticas', 'estadisticas', 'Estadísticas', lazy(() => import('./views/estadisticas'), (m) => m.estadisticasView));
 route('/voluntariado', 'voluntariado', 'Voluntariado', lazy(() => import('./views/voluntariado'), (m) => m.voluntariadoView));
 route('/mensajes', 'mensajes', 'Mensajes', lazy(mensajes, (m) => m.mensajesView));

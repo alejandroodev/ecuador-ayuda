@@ -107,17 +107,20 @@ pointRoutes.get('/', async (c) => {
   }
   const rows = await c
     .get('db')
-    .all<Row>(`SELECT p.*, o.name AS org_name FROM collection_points p LEFT JOIN organizations o ON o.id = p.org_id WHERE ${where.join(' AND ')} ORDER BY p.name LIMIT 1000`, params);
+    .all<Row>(`SELECT p.*, o.name AS org_name, ${INVENTORY_ID} FROM collection_points p LEFT JOIN organizations o ON o.id = p.org_id WHERE ${where.join(' AND ')} ORDER BY p.name LIMIT 1000`, params);
   return c.json({ items: rows.map(publicPoint) });
 });
 
 pointRoutes.get('/:id', async (c) => {
   const row = await c
     .get('db')
-    .get<Row>('SELECT p.*, o.name AS org_name FROM collection_points p LEFT JOIN organizations o ON o.id = p.org_id WHERE p.id = ? AND p.active = 1', [c.req.param('id')]);
+    .get<Row>(`SELECT p.*, o.name AS org_name, ${INVENTORY_ID} FROM collection_points p LEFT JOIN organizations o ON o.id = p.org_id WHERE p.id = ? AND p.active = 1`, [c.req.param('id')]);
   if (!row) fail(404, 'No encontramos ese centro.');
   return c.json(publicPoint(row!));
 });
+
+/** El inventario del centro, si lo tiene activado (es una donación permanente). */
+const INVENTORY_ID = "(SELECT d.id FROM donations d WHERE d.point_id = p.id AND d.inventory = 1 AND d.status <> 'cancelada' AND d.hidden = 0) AS inventory_donation_id";
 
 /** Coordinación o quien administra la organización dueña del centro. */
 async function canManagePoint(c: AppContext, orgId: unknown) {

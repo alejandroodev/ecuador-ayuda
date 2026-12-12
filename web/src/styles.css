@@ -458,6 +458,22 @@ a.row-title:hover { text-decoration: underline; }
 .zone-bar-text { display: grid; line-height: 1.3; min-width: 0; }
 .zone-bar-text span { font-size: 14px; color: var(--ink-3); }
 
+/* Inventario de un centro: acciones, lo que hay (libre y apartado) y lo registrado. */
+.inv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.inv-actions .btn { min-height: 52px; min-width: 0; padding: 0 10px; white-space: normal; text-align: center; line-height: 1.2; }
+.stock-list { display: grid; }
+.stock-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.stock-row:first-child { border-top: 0; }
+.stock-row > svg { width: 20px; height: 20px; fill: none; stroke: var(--ink-3); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.stock-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.stock-name b { font-weight: 600; overflow-wrap: anywhere; }
+.stock-qty { display: grid; justify-items: end; text-align: right; }
+.stock-row.is-out b { color: var(--ink-3); }
+.done-list { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); }
+.done-list .label { color: inherit; }
+.done-list li { color: var(--ink-2); }
+.done-list .inline-ico { color: var(--ok); }
+
 /* Repetir una publicación anterior. */
 .repeat { display: grid; gap: 8px; }
 .repeat-list { display: grid; gap: 8px; }
@@ -469,6 +485,10 @@ a.row-title:hover { text-decoration: underline; }
 .repeat-main span { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
 
 /* Ofrecer / pedir / recibir cantidades por producto */
+/* Sin existencias en el inventario elegido: se ve, pero apagado. */
+.offer-line.is-off b, .offer-line.is-off .row-sub { color: var(--ink-3); }
+.offer-line.is-off .input { background: var(--surface-2); }
+
 /* Producto a la izquierda, cantidad a la derecha, siempre en la misma columna para que se lean de un vistazo. */
 .offer-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 fieldset > .offer-line:first-of-type, .offer-line:first-child { border-top: 0; }

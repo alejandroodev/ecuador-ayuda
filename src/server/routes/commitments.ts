@@ -371,6 +371,47 @@ commitmentRoutes.post('/offer-many', async (c) => {
   return c.json({ donation_id: donationId, manage_token: token, ids }, 201);
 });
 
+// Dar desde una donación propia ya publicada (sobre todo, el inventario de un centro) a una o varias
+// necesidades: se proponen los productos que la donación tiene, sin crear otra donación.
+const offerFromSchema = z.object({
+  from_donation_id: idSchema,
+  message: optionalText(500),
+  offers: offerManySchema.shape.offers,
+});
+
+commitmentRoutes.post('/offer-from', async (c) => {
+  const db = c.get('db');
+  await rateLimit(c, 'proponer', 60, 3600);
+  const b = await readJson(c, offerFromSchema);
+  const actor = await getActor(c);
+  const donation = await loadDonation(db, b.from_donation_id);
+  if (!donation || !ownsPub(actor, donation)) fail(403, 'Solo quien gestiona esa donación o ese inventario puede dar desde él.');
+  if (new Set(b.offers.map((o) => o.need_id)).size !== b.offers.length) fail(400, 'Hay una necesidad repetida.');
+  const dItems = await db.all<Row>('SELECT * FROM donation_items WHERE donation_id = ?', [String(donation!.id)]);
+  const keyOf = (r: Row) => `${r.product_id ?? String(r.label).trim().toLowerCase()}|${r.unit}`;
+  const byKey = new Map(dItems.map((r) => [keyOf(r), r]));
+  const stmts: Statement[] = [];
+  const ids: string[] = [];
+  for (const o of b.offers) {
+    const need = await loadNeed(db, o.need_id);
+    if (!need) fail(404, 'No encontramos una de las necesidades. Recarga la página.');
+    if (ownsPub(actor, need!)) fail(400, `«${String(need!.title)}» es tuya: no puedes ofrecerte ayuda a ti mismo.`);
+    const nItems = new Map((await db.all<Row>('SELECT * FROM need_items WHERE need_id = ?', [o.need_id])).map((r) => [String(r.id), r]));
+    const lines = o.lines.map((l) => {
+      const ni = nItems.get(l.need_item_id);
+      if (!ni) fail(400, 'Uno de los productos no pertenece a su necesidad.');
+      const di = byKey.get(keyOf(ni!));
+      if (!di) fail(409, `No tienes ${String(ni!.label).toLowerCase()} (${unitText(ni!.unit)}) para dar.`);
+      return { need_item_id: l.need_item_id, donation_item_id: String(di!.id), qty: l.qty };
+    });
+    const proposal = await buildProposal(db, actor, need!, donation!, lines, b.message ?? '', 'donante');
+    stmts.push(...proposal.stmts);
+    ids.push(...proposal.ids);
+  }
+  await runAtomic(db, stmts);
+  return c.json({ donation_id: String(donation!.id), ids }, 201);
+});
+
 // Pedir una donación para una necesidad propia (los productos que falten se agregan a la necesidad).
 commitmentRoutes.post('/request', async (c) => {
   const db = c.get('db');

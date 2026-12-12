@@ -136,23 +136,33 @@ statsRoutes.get('/', async (c) => {
     one(`SELECT CAST(COUNT(*) AS INTEGER) AS n FROM collection_points p WHERE p.active = 1${pf}`, pp),
     one(`SELECT CAST(COUNT(*) AS INTEGER) AS n FROM volunteer_profiles p WHERE p.active = 1${pf}`, pp),
   ]);
+  // Reparto directo en los centros de acopio (sin una necesidad publicada): se cuenta aparte.
+  const distributed = await one(
+    `SELECT CAST(COUNT(*) AS INTEGER) AS n FROM quantity_movements m JOIN donations p ON p.id = m.donation_id WHERE m.kind = 'reparto'${pf}`,
+    pp,
+  );
 
   // Cantidades por unidad: lo pedido que falta, lo ofrecido, lo comprometido y lo recibido.
   const byUnitRows = await db.all<Row>(
     `SELECT unit, CAST(SUM(pending) AS INTEGER) AS pending, CAST(SUM(offered) AS INTEGER) AS offered,
-        CAST(SUM(committed) AS INTEGER) AS committed, CAST(SUM(received) AS INTEGER) AS received
+        CAST(SUM(committed) AS INTEGER) AS committed, CAST(SUM(received) AS INTEGER) AS received,
+        CAST(SUM(distributed) AS INTEGER) AS distributed
      FROM (
-       SELECT i.unit, i.qty_requested - i.qty_committed - i.qty_received AS pending, 0 AS offered, i.qty_committed AS committed, 0 AS received
+       SELECT i.unit, i.qty_requested - i.qty_committed - i.qty_received AS pending, 0 AS offered, i.qty_committed AS committed, 0 AS received, 0 AS distributed
          FROM need_items i JOIN needs p ON p.id = i.need_id WHERE ${PUBLIC_WHERE} AND ${OPEN_NEEDS}${pf}
        UNION ALL
-       SELECT i.unit, 0, i.qty_available - i.qty_committed - i.qty_delivered, 0, 0
+       SELECT i.unit, 0, i.qty_available - i.qty_committed - i.qty_delivered, 0, 0, 0
          FROM donation_items i JOIN donations p ON p.id = i.donation_id WHERE ${PUBLIC_WHERE} AND ${OPEN_DONATIONS}${pf}
        UNION ALL
-       SELECT i.unit, 0, 0, 0, m.qty
+       SELECT i.unit, 0, 0, 0, m.qty, 0
          FROM quantity_movements m JOIN need_items i ON i.id = m.need_item_id JOIN needs p ON p.id = m.need_id
          WHERE m.kind = 'recepcion'${pf}
-     ) t GROUP BY unit ORDER BY SUM(received) + SUM(committed) + SUM(pending) DESC LIMIT 12`,
-    [...pp, ...pp, ...pp],
+       UNION ALL
+       SELECT i.unit, 0, 0, 0, 0, -m.qty
+         FROM quantity_movements m JOIN donation_items i ON i.id = m.donation_item_id JOIN donations p ON p.id = m.donation_id
+         WHERE m.kind = 'reparto'${pf}
+     ) t GROUP BY unit ORDER BY SUM(received) + SUM(distributed) + SUM(committed) + SUM(pending) DESC LIMIT 12`,
+    [...pp, ...pp, ...pp, ...pp],
   );
 
   const byProvince = province
@@ -208,7 +218,7 @@ statsRoutes.get('/', async (c) => {
     province: province ?? null,
     needs: { open: needsOpen, critical: needsCritical, covered: needsCovered, total: needsTotal },
     donations: { available: donationsOpen, total: donationsTotal },
-    deliveries: { completed: deliveriesDone, active: deliveriesActive },
+    deliveries: { completed: deliveriesDone, active: deliveriesActive, distributed_at_points: distributed },
     organizations: { verified: orgsVerified },
     points,
     volunteers,
@@ -218,6 +228,7 @@ statsRoutes.get('/', async (c) => {
       offered: int(r.offered),
       committed: int(r.committed),
       received: int(r.received),
+      distributed: int(r.distributed),
     })),
     by_province: [...provinces.values()].sort((a, b) => int(b.open) - int(a.open)),
     by_category: CATEGORIES.map((id) => ({

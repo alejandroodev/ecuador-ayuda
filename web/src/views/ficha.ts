@@ -63,7 +63,10 @@ function fichaView({ root, params }: ViewContext, kind: 'need' | 'donation') {
               <p class="hint">Eliges qué y cuánto das. Quien publicó acepta lo que le sirve y coordinan la entrega.</p>
               <a class="btn btn-ghost btn-sm" href="#/zona/${p.province_code}/${p.canton_code}">${icon('pin')} Ayudar también a otras en ${placeLabel(p.province_code, p.canton_code).split(',')[0]}</a>`
           : html`<a class="btn btn-primary btn-block" href="#/pedir/${p.id}">${icon('hand')} Pedir para mi necesidad</a>
-              <p class="hint">Necesitas tener publicada una necesidad (con cuenta o con su enlace de gestión).</p>`;
+              <p class="hint">${p.inventory
+                ? 'Es lo que este centro de acopio tiene para dar. Con tu necesidad publicada ves cuánto hay y puedes pedirlo.'
+                : 'Necesitas tener publicada una necesidad (con cuenta o con su enlace de gestión).'}</p>
+              ${p.inventory && p.point_id ? html`<a class="btn btn-ghost btn-sm" href="#/centro/${p.point_id}">${icon('pin')} Ver el centro</a>` : ''}`;
 
     mount(
       root,

@@ -17,7 +17,7 @@ import {
 } from '../../shared/constants.js';
 import { isValidCanton } from '../../shared/territory.js';
 import { roundCoord, haversineKm } from '../../shared/geo.js';
-import { actorLabel, canCoordinate, getActor, newManageToken, ownsPub, sha256Hex } from '../access.js';
+import { actorLabel, canCoordinate, getActor, newManageToken, ownsPub, seesStock, sha256Hex } from '../access.js';
 import {
   KINDS,
   loadItems,
@@ -362,10 +362,15 @@ export function publicationRoutes(kind: PubKind) {
     const ids = rows.map((r) => String(r.id));
     const items = await loadItems(db, kind, ids);
     const photos = await publicPhotos(db, kind, ids);
+    // Inventarios de centros: las cantidades solo para quien puede pedirles o los gestiona.
+    const stock = kind === 'donation' && rows.some((r) => flag(r.inventory)) ? await seesStock(c) : false;
+    const listActor = stock ? null : kind === 'donation' && rows.some((r) => flag(r.inventory)) ? await getActor(c) : null;
     return c.json({
       total,
       items: rows.map((r) => ({
-        ...publicPub(kind, r, items.get(String(r.id)) ?? [], (photos.get(String(r.id)) ?? []).slice(0, 1)),
+        ...publicPub(kind, r, items.get(String(r.id)) ?? [], (photos.get(String(r.id)) ?? []).slice(0, 1), {
+          showStock: stock || Boolean(listActor && ownsPub(listActor, r)),
+        }),
         distance_km: distances.has(String(r.id)) ? Math.round(distances.get(String(r.id))! * 10) / 10 : null,
       })),
     });
@@ -455,7 +460,8 @@ export function publicationRoutes(kind: PubKind) {
         (SELECT CAST(COUNT(*) AS INTEGER) FROM deliveries WHERE ${k.fk} = ? AND status IN ('recibida', 'recibida_parcial')) AS received`,
       [id, id, id, id],
     );
-    return c.json({ ...publicPub(kind, row, items, photos), activity, viewer: viewerOf(actor, row) });
+    const showStock = kind === 'donation' && flag(row.inventory) ? canCoordinate(actor, row) || (await seesStock(c)) : true;
+    return c.json({ ...publicPub(kind, row, items, photos, { showStock }), activity, viewer: viewerOf(actor, row) });
   });
 
   // Vista de gestión: contacto, compromisos, entregas, verificación e historial.
@@ -678,7 +684,12 @@ export function publicationRoutes(kind: PubKind) {
     const actor = await getActor(c);
     if (!isPublic(row) && !canCoordinate(actor, row)) fail(404, 'No encontrada.');
     const items = (await loadItems(db, kind, [String(row.id)])).get(String(row.id)) ?? [];
-    return c.json({ items: await findMatches(db, kind, row, items) });
+    const found = await findMatches(db, kind, row, items);
+    // Lo que un centro tiene en su inventario no se muestra en cantidades a cualquiera.
+    if (kind === 'need' && found.some((m) => m.pub.inventory) && !(canCoordinate(actor, row) || (await seesStock(c)))) {
+      for (const m of found) if (m.pub.inventory) for (const l of m.lines) Object.assign(l, { qty_suggested: null, qty_hidden: true });
+    }
+    return c.json({ items: found });
   });
 
   return routes;

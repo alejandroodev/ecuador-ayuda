@@ -2,13 +2,13 @@
 // Si el teléfono ya conoce el lugar y el contacto, se muestran resumidos (con "Cambiar") y ofrecer es
 // elegir cantidades, foto y enviar.
 import { MAX_PHOTOS, needsPhoto } from '../../../src/shared/constants';
-import { $, $$, busy, html, listen, mount, on } from '../dom';
+import { $, $$, busy, html, listen, mount, on, toast } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, sendKey, type PubDetail } from '../api';
+import { api, ApiError, sendKey, type MyInventory, type PubDetail } from '../api';
 import { backLink, bindCopy, errorBox, invalidate, manageLinkCard, pageHead, placeOf, processSteps, skeletonRows, unitLabel, urgencyTag } from '../components';
 import { mountTurnstile, photoPicker, photoRetry, readForm, showFormError, uploadPhotos, type PreparedPhoto } from '../forms';
 import { manageUrl, saveLink } from '../links';
-import { bindDonor, donorDefaults, donorFields, donorPayload, rememberDonor } from '../donor';
+import { applyStock, bindDonor, donorDefaults, donorFields, donorPayload, loadMyInventories, rememberDonor, sourceChoice, stockKey } from '../donor';
 import { clearDraft, debounce, draftNotice, loadDraft, readFields, saveDraft, writeFields } from '../drafts';
 import { navigate } from '../router';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
@@ -51,17 +51,19 @@ export async function ofrecerView({ root, params }: ViewContext) {
       <form class="card form form-page" data-offer novalidate>
         ${draft ? draftNotice(draft) : ''}
         <p class="muted">Quien publicó verá lo que ofreces y aceptará lo que le sirva. Después coordinan la entrega.</p>
+        <div data-source></div>
         <fieldset class="stack-tight">
           <legend class="group-title">¿Qué puedes dar?</legend>
           <div class="group-head"><p class="hint">Escribe cuánto das de cada producto. Deja en 0 lo que no tengas.</p>
             <button class="btn btn-ghost btn-sm" type="button" data-fill-all>Poner todo lo que falta</button></div>
           ${pending.map(
             (it) => html`<label class="offer-line">
-              <span><b>${it.label}</b><span class="row-sub">Faltan ${it.qty_pending} ${unitLabel(it.unit)}</span></span>
-              <span class="qty-field"><input class="input num" type="number" min="0" max="${it.qty_pending}" step="1" value="0" inputmode="numeric" data-item="${it.id}" aria-label="Cantidad de ${it.label}" /> <span>${unitLabel(it.unit)}</span></span>
+              <span><b>${it.label}</b><span class="row-sub" data-sub="Faltan ${it.qty_pending} ${unitLabel(it.unit)}">Faltan ${it.qty_pending} ${unitLabel(it.unit)}</span></span>
+              <span class="qty-field"><input class="input num" type="number" min="0" max="${it.qty_pending}" step="1" value="0" inputmode="numeric" data-item="${it.id}" data-key="${stockKey(it)}" data-pending="${it.qty_pending}" aria-label="Cantidad de ${it.label}" /> <span>${unitLabel(it.unit)}</span></span>
             </label>`,
           )}
         </fieldset>
+        <div class="stack" data-new-only>
         ${state.config.photos
           ? html`<fieldset class="stack-tight">
               <legend class="group-title">Foto de lo que ofreces</legend>
@@ -70,6 +72,7 @@ export async function ofrecerView({ root, params }: ViewContext) {
             </fieldset>`
           : ''}
         ${donorFields(donor, { next: `/ofrecer/${id}`, messageLabel: 'Mensaje para quien publicó', messagePlaceholder: 'Ej.: Puedo llevarlo el sábado en la mañana.' })}
+        </div>
         <div class="btn-row"><button class="btn btn-primary btn-block-sm" type="submit">${icon('heart')} Enviar ofrecimiento</button></div>
       </form>`,
   );
@@ -100,13 +103,23 @@ export async function ofrecerView({ root, params }: ViewContext) {
   refreshPhotoIntro();
   const fields = bindDonor(form, donor);
   const reveal = fields.reveal;
+  // Quien lleva el inventario de un centro puede dar desde ahí (sin foto ni datos nuevos).
+  let invs: MyInventory[] = [];
+  const source = () => invs.find((i) => i.donation_id === (form.elements.namedItem('source') as RadioNodeList | null)?.value) ?? null;
+  void loadMyInventories().then((list) => {
+    invs = list.filter((inv) => inv.items.some((s) => pending.some((it) => stockKey(it) === stockKey(s))));
+    if (invs.length) mount($('[data-source]', form)!, sourceChoice(invs));
+  });
 
   const offs = [
     listen(form, 'input', (e) => {
       if ((e.target as HTMLElement).matches('input[data-item]')) refreshPhotoIntro();
     }),
+    listen(form, 'change', (e) => {
+      if ((e.target as HTMLInputElement).name === 'source') applyStock(form, source());
+    }),
     on(form, 'click', '[data-fill-all]', () => {
-      $$<HTMLInputElement>('input[data-item]', form).forEach((inp) => (inp.value = inp.max));
+      $$<HTMLInputElement>('input[data-item]', form).forEach((inp) => (inp.value = inp.disabled ? '0' : inp.max));
       refreshPhotoIntro();
     }),
     listen<SubmitEvent>(form, 'submit', async (e) => {
@@ -116,6 +129,28 @@ export async function ofrecerView({ root, params }: ViewContext) {
       if (!lines.length) {
         showFormError(form, 'Escribe cuánto puedes dar de al menos un producto.');
         $<HTMLInputElement>('input[data-item]', form)?.focus();
+        return;
+      }
+      const inv = source();
+      if (inv) {
+        // Desde el inventario: se propone lo que el centro tiene, sin publicar otra donación.
+        const btn = $<HTMLButtonElement>('button[type=submit]', form);
+        busy(btn);
+        try {
+          await api.post(
+            '/commitments/offer-from',
+            { from_donation_id: inv.donation_id, offers: [{ need_id: id, lines }] },
+            { key: sendKey(form, 'inv') },
+          );
+          draftStarted = false;
+          saveNow.cancel();
+          clearDraft(draftId);
+          toast(`Ofrecido desde el inventario de ${inv.point_name}. Te avisamos cuando respondan.`);
+          navigate(`/gestionar/donacion/${inv.donation_id}`);
+        } catch (err) {
+          busy(btn, false);
+          showFormError(form, err instanceof ApiError ? err.message : 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.');
+        }
         return;
       }
       if (picker?.preparing()) {

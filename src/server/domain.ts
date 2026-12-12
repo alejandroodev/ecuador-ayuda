@@ -52,11 +52,12 @@ export function needStatusStmt(needId: string, now = nowIso()): Statement {
   };
 }
 
-/** Recalcula el estado de una donación desde sus ítems. */
+/** Recalcula el estado de una donación desde sus ítems. El inventario de un centro sigue disponible siempre. */
 export function donationStatusStmt(donationId: string, now = nowIso()): Statement {
   return {
     sql: `UPDATE donations SET status = CASE
         WHEN status NOT IN ('disponible', 'parcialmente_comprometida', 'totalmente_comprometida', 'parcialmente_entregada', 'entregada') THEN status
+        WHEN inventory = 1 THEN 'disponible'
         WHEN NOT EXISTS (SELECT 1 FROM donation_items i WHERE i.donation_id = donations.id AND i.qty_delivered < i.qty_available) THEN 'entregada'
         WHEN EXISTS (SELECT 1 FROM donation_items i WHERE i.donation_id = donations.id AND i.qty_delivered > 0) THEN 'parcialmente_entregada'
         WHEN NOT EXISTS (SELECT 1 FROM donation_items i WHERE i.donation_id = donations.id AND i.qty_committed + i.qty_delivered < i.qty_available) THEN 'totalmente_comprometida'
@@ -72,7 +73,8 @@ export const statusStmt = (kind: PubKind, id: string, now = nowIso()) =>
   kind === 'need' ? needStatusStmt(id, now) : donationStatusStmt(id, now);
 
 export interface Movement {
-  kind: 'publicacion' | 'ajuste' | 'compromiso' | 'liberacion' | 'despacho' | 'recepcion';
+  /** ingreso, reparto, merma y traspaso son del inventario de un centro. */
+  kind: 'publicacion' | 'ajuste' | 'compromiso' | 'liberacion' | 'despacho' | 'recepcion' | 'ingreso' | 'reparto' | 'merma' | 'traspaso';
   qty: number;
   need_id?: string | null;
   need_item_id?: string | null;
@@ -83,12 +85,15 @@ export interface Movement {
   actor: string;
   actor_user_id?: string | null;
   note?: string;
+  /** Entradas al inventario: vecino, donacion, compra u otro. */
+  origin?: string;
+  ref_donation_id?: string | null;
 }
 
 export function movementStmt(m: Movement, now = nowIso()): Statement {
   return {
-    sql: `INSERT INTO quantity_movements (id, kind, need_id, need_item_id, donation_id, donation_item_id, commitment_id, delivery_id, qty, actor, actor_user_id, note, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO quantity_movements (id, kind, need_id, need_item_id, donation_id, donation_item_id, commitment_id, delivery_id, qty, actor, actor_user_id, note, origin, ref_donation_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       newId(),
       m.kind,
@@ -102,6 +107,8 @@ export function movementStmt(m: Movement, now = nowIso()): Statement {
       m.actor.slice(0, 160),
       m.actor_user_id ?? null,
       (m.note ?? '').slice(0, 500),
+      m.origin ?? '',
+      m.ref_donation_id ?? null,
       now,
     ],
   };

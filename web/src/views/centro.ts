@@ -3,7 +3,7 @@ import { CATEGORIES, CATEGORY_LABELS, POINT_STATUSES, POINT_STATUS_LABELS, POINT
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, directionsUrl, html, listen, mount, on, timeAgo, toast } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, type Point } from '../api';
+import { api, ApiError, type Point, type PubDetail } from '../api';
 import {
   askDialog,
   backLink,
@@ -15,6 +15,7 @@ import {
   pageHead,
   pointStatusLabel,
   pointTypeLabel,
+  qtyText,
   reportButton,
   skeletonRows,
 } from '../components';
@@ -22,6 +23,8 @@ import { bindPlace, locationField, placeFields, readForm, selectOptions, showFor
 import { isStaff, state, whenSessionLoaded } from '../state';
 import { navigate, type ViewContext } from '../router';
 
+/** Miembros de la organización del centro (o coordinación): llevan el inventario. */
+const isMember = (p: { org_id: string | null }) => isStaff() || (p.org_id !== null && state.orgs.some((o) => o.id === p.org_id));
 const canEdit = (p: { org_id: string | null }) => isStaff() || (p.org_id !== null && state.orgs.some((o) => o.id === p.org_id && o.role === 'admin'));
 
 export function centroView({ root, params }: ViewContext) {
@@ -53,10 +56,22 @@ export function centroView({ root, params }: ViewContext) {
               ? html`<section class="card"><h2 class="sec-title">Recibe</h2><ul class="plain chip-list">${p.accepts.map((c) => html`<li class="chip-static">${catIcon(c)}${catLabel(c)}</li>`)}</ul></section>`
               : ''}
             ${p.needs ? html`<section class="card"><h2 class="sec-title">Lo que más necesita</h2><p class="prose pre">${p.needs}</p></section>` : ''}
+            ${p.inventory_donation_id
+              ? html`<section class="card stack-tight" aria-labelledby="h-has">
+                  <h2 class="sec-title" id="h-has">Tiene para dar</h2>
+                  <div data-has><p class="muted small">Cargando…</p></div>
+                  <div class="btn-row"><a class="btn btn-secondary btn-sm" href="#/pedir/${p.inventory_donation_id}">${icon('hand')} Pedir para mi necesidad</a></div>
+                </section>`
+              : ''}
           </div>
           <div class="stack">
             ${p.status === 'lleno' ? html`<p class="notice warn">${icon('alert')}<span>Está lleno: antes de llevar algo, consulta si están recibiendo.</span></p>` : ''}
             ${p.status === 'cerrado' ? html`<p class="notice">${icon('info')}<span>Este centro está cerrado por ahora.</span></p>` : ''}
+            ${isMember(p)
+              ? html`<section class="card stack-tight"><h2 class="sec-title">Inventario</h2>
+                  <p class="small muted">${p.inventory_donation_id ? 'Registra lo que entra y sale, y da a las necesidades desde lo que tienes.' : 'Lleva aquí lo que dejan los vecinos y lo que sale del centro.'}</p>
+                  <div><a class="btn btn-primary btn-sm" href="#/centro/${p.id}/inventario">${icon('box')} ${p.inventory_donation_id ? 'Abrir el inventario' : 'Activar el inventario'}</a></div></section>`
+              : ''}
             ${canEdit(p)
               ? html`<section class="card"><h2 class="sec-title">Administrar</h2>
                   <div class="btn-row">${POINT_STATUSES.filter((s) => s !== p.status).map(
@@ -69,6 +84,24 @@ export function centroView({ root, params }: ViewContext) {
           </div>
         </div>`,
     );
+    // Lo que el centro tiene en su inventario: qué hay (las cantidades, solo a quien puede pedirle).
+    const hasBox = $('[data-has]', root);
+    if (hasBox && p.inventory_donation_id) {
+      api
+        .get<PubDetail>(`/donations/${p.inventory_donation_id}`)
+        .then((d) => {
+          const items = d.items.filter((it) => it.qty_hidden || (it.qty_free ?? 0) > 0);
+          mount(
+            hasBox,
+            items.length
+              ? html`<ul class="plain chip-list">${items.map(
+                  (it) => html`<li class="chip-static">${catIcon(it.category)}${it.label}${it.qty_hidden ? '' : html` <span class="muted num">· ${qtyText(it.qty_free ?? 0, it.unit)}</span>`}</li>`,
+                )}</ul>`
+              : html`<p class="muted small">Por ahora no tiene nada libre para dar.</p>`,
+          );
+        })
+        .catch(() => mount(hasBox, html`<p class="muted small">No se pudo cargar lo que tiene.</p>`));
+    }
     offs = [
       bindReport(root),
       on(root, 'click', '[data-pstatus]', async (_e, btn) => {

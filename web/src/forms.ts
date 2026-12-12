@@ -200,7 +200,11 @@ export function itemsEditor(
   kind: 'need' | 'donation',
   initial: Partial<ItemDraft>[] = [],
   onChange?: () => void,
+  /** Textos de la invitación: antes de elegir nada y cuando ya hay algo. */
+  prompts: { first?: string; more?: string } = {},
 ) {
+  const firstPrompt = prompts.first ?? `Toca lo que ${kind === 'need' ? 'hace falta' : 'vas a dar'}`;
+  const morePrompt = prompts.more ?? '¿Algo más? Toca para agregar';
   const popular = POPULAR.map((id) => cat.products.find((p) => p.id === id)).filter((p): p is Catalog['products'][number] => Boolean(p));
   const chip = (p: Catalog['products'][number]) =>
     html`<button class="pick-chip" type="button" data-add="${p.id}" aria-pressed="false">${productIcon(p.id, p.category)}<span>${p.name}</span></button>`;
@@ -208,7 +212,7 @@ export function itemsEditor(
     container,
     html`<ul class="pick-list" data-items aria-label="Productos elegidos"></ul>
       <div class="pick-add">
-        <p class="label" data-pick-title>Toca lo que ${kind === 'need' ? 'hace falta' : 'vas a dar'}</p>
+        <p class="label" data-pick-title>${firstPrompt}</p>
         <div class="pick-grid" data-popular>${popular.map(chip)}</div>
         <div class="field search-field pick-search">
           ${icon('search')}
@@ -233,9 +237,7 @@ export function itemsEditor(
   const sync = () => {
     const chosen = new Set(rows().map((li) => li.dataset.product).filter(Boolean));
     for (const b of $$<HTMLButtonElement>('[data-add]', container)) b.setAttribute('aria-pressed', String(chosen.has(b.dataset.add)));
-    $('[data-pick-title]', container)!.textContent = rows().length
-      ? '¿Algo más? Toca para agregar'
-      : `Toca lo que ${kind === 'need' ? 'hace falta' : 'vas a dar'}`;
+    $('[data-pick-title]', container)!.textContent = rows().length ? morePrompt : firstPrompt;
   };
 
   const add = (it: Partial<ItemDraft>, focus = true) => {

@@ -68,6 +68,10 @@ const MOVEMENT_LABELS: Record<string, string> = {
   liberacion: 'Liberado',
   despacho: 'Despachado',
   recepcion: 'Recibido',
+  ingreso: 'Entrada al inventario',
+  reparto: 'Repartido en el centro',
+  merma: 'Pérdida o ajuste',
+  traspaso: 'Recibido por un centro de acopio',
 };
 
 export async function gestionarView({ root, params, query }: ViewContext) {

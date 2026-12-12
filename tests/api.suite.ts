@@ -802,6 +802,70 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
       expect((await call('POST', '/api/commitments/offer-many', again, { tokens: [a.manage_token] })).status).toBe(400);
     });
 
+    it('inventario de un centro: entradas, salidas, recibir donaciones, cantidades ocultas y dar desde el inventario', async () => {
+      const P = (await expectCall(201, 'POST', '/api/points', { name: 'Centro La Florida', type: 'acopio', province_code: '09', canton_code: '0907', lat: -2.17, lng: -79.83, org_id: ORG }, { as: 'org' })).id;
+      // Solo la organización del centro; activar, su administración.
+      expect((await call('GET', `/api/points/${P}/inventory`, undefined, { as: 'otro' })).status).toBe(403);
+      expect((await call('POST', `/api/points/${P}/inventory`, {}, { as: 'miembro' })).status).toBe(403);
+      const INV = (await expectCall(201, 'POST', `/api/points/${P}/inventory`, {}, { as: 'org' })).id;
+      expect((await call('POST', `/api/points/${P}/inventory`, {}, { as: 'org' })).status).toBe(409);
+
+      // Entradas: lo que dejan los vecinos; el mismo producto se suma.
+      await expectCall(201, 'POST', `/api/points/${P}/inventory/in`, { origin: 'vecino', items: [{ product_id: 'agua-potable', unit: 'litros', qty: 200 }, { product_id: 'arroz', unit: 'kg', qty: 50 }] }, { as: 'miembro' });
+      const after = await expectCall(201, 'POST', `/api/points/${P}/inventory/in`, { origin: 'compra', items: [{ product_id: 'agua-potable', unit: 'litros', qty: 100 }] }, { as: 'miembro' });
+      const water = after.items.find((i: Json) => i.product_id === 'agua-potable');
+      expect(water.free).toBe(300);
+      expect((await call('POST', `/api/points/${P}/inventory/in`, { origin: 'vecino', items: [] }, { as: 'miembro' })).status).toBe(400);
+
+      // Salidas: reparto (cualquier miembro) y pérdidas (solo administración), nunca más de lo libre.
+      const rice = after.items.find((i: Json) => i.product_id === 'arroz');
+      await expectCall(200, 'POST', `/api/points/${P}/inventory/out`, { kind: 'reparto', lines: [{ item_id: rice.id, qty: 10 }] }, { as: 'miembro' });
+      expect((await call('POST', `/api/points/${P}/inventory/out`, { kind: 'merma', reason: 'vencido', lines: [{ item_id: rice.id, qty: 5 }] }, { as: 'miembro' })).status).toBe(403);
+      await expectCall(200, 'POST', `/api/points/${P}/inventory/out`, { kind: 'merma', reason: 'danado', lines: [{ item_id: rice.id, qty: 5 }] }, { as: 'org' });
+      expect((await call('POST', `/api/points/${P}/inventory/out`, { kind: 'reparto', lines: [{ item_id: rice.id, qty: 36 }] }, { as: 'miembro' })).status).toBe(409);
+
+      // El público ve qué hay, sin cantidades; la ficha del centro lleva a su inventario.
+      const pub = await expectCall(200, 'GET', `/api/donations/${INV}`);
+      expect(pub.inventory).toBe(true);
+      expect(pub.stale).toBe(false);
+      expect(pub.items.every((i: Json) => i.qty_hidden && i.qty_free === null)).toBe(true);
+      expect((await expectCall(200, 'GET', `/api/points/${P}`)).inventory_donation_id).toBe(INV);
+      const listed = (await expectCall(200, 'GET', '/api/donations?province=09&limit=100')).items.find((d: Json) => d.id === INV);
+      expect(listed.items[0].qty_free).toBeNull();
+      // Quien gestiona una necesidad abierta sí ve cuánto hay (para pedir).
+      const need = await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Agua para la escuela de Durán', province_code: '09', canton_code: '0907', items: [{ product_id: 'agua-potable', unit: 'litros', qty: 120 }] }));
+      const seen = await expectCall(200, 'GET', `/api/donations/${INV}`, undefined, { tokens: [need.manage_token] });
+      expect(seen.items.find((i: Json) => i.product_id === 'agua-potable').qty_free).toBe(300);
+
+      // Dar desde el inventario a una necesidad, sin crear otra donación.
+      const nd = await expectCall(200, 'GET', `/api/needs/${need.id}`);
+      const given = await expectCall(201, 'POST', '/api/commitments/offer-from', { from_donation_id: INV, offers: [{ need_id: need.id, lines: [{ need_item_id: nd.items[0].id, qty: 120 }] }] }, { as: 'miembro' });
+      expect(given.donation_id).toBe(INV);
+      expect((await call('POST', '/api/commitments/offer-from', { from_donation_id: INV, offers: [{ need_id: need.id, lines: [{ need_item_id: nd.items[0].id, qty: 1 }] }] }, { as: 'otro' })).status).toBe(403);
+      const cm = (await expectCall(200, 'GET', `/api/needs/${need.id}/manage`, undefined, { tokens: [need.manage_token] })).commitments[0];
+      await expectCall(200, 'POST', `/api/commitments/${cm.id}/accept`, { qty: 120 }, { tokens: [need.manage_token] });
+      const inv = await expectCall(200, 'GET', `/api/points/${P}/inventory`, undefined, { as: 'miembro' });
+      const w2 = inv.inventory.items.find((i: Json) => i.product_id === 'agua-potable');
+      expect([w2.free, w2.reserved]).toEqual([180, 120]);
+      expect(inv.history.some((h: Json) => h.kind === 'reparto')).toBe(true);
+
+      // Una donación publicada "en el centro" se recibe en el inventario y queda entregada.
+      const left = await expectCall(201, 'POST', '/api/donations', donationBody({ title: 'Mantas para el centro', delivery_mode: 'centro', point_id: P, items: [{ product_id: 'mantas', unit: 'unidades', qty: 15 }] }));
+      const pending = await expectCall(200, 'GET', `/api/points/${P}/inventory`, undefined, { as: 'miembro' });
+      expect(pending.left_here.map((d: Json) => d.id)).toContain(left.id);
+      await expectCall(200, 'POST', `/api/points/${P}/inventory/receive/${left.id}`, {}, { as: 'miembro' });
+      expect((await call('POST', `/api/points/${P}/inventory/receive/${left.id}`, {}, { as: 'miembro' })).status).toBe(409);
+      expect((await expectCall(200, 'GET', `/api/donations/${left.id}`)).status).toBe('entregada');
+      const inv2 = await expectCall(200, 'GET', `/api/points/${P}/inventory`, undefined, { as: 'miembro' });
+      expect(inv2.inventory.items.find((i: Json) => i.product_id === 'mantas').free).toBe(15);
+      expect(inv2.left_here).toHaveLength(0);
+
+      // El reparto en el centro se cuenta aparte en las estadísticas.
+      const stats = await expectCall(200, 'GET', '/api/stats');
+      expect(stats.deliveries.distributed_at_points).toBeGreaterThanOrEqual(1);
+      expect(stats.by_unit.find((u: Json) => u.unit === 'kg').distributed).toBeGreaterThanOrEqual(10);
+    });
+
     it('eliminar la cuenta anonimiza los datos personales (LOPDP)', async () => {
       await register('temporal', 'Tomás Temporal', 'temporal@ejemplo.test');
       const nt = (await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Necesidad temporal', contact_name: 'Tomás Temporal', contact_phone: '0955555555' }), { as: 'temporal' })).id;

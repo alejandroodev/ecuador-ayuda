@@ -116,6 +116,7 @@ export function inicioView({ root }: ViewContext) {
           ${row('check', 'Necesidades cubiertas', s.needs.covered)}
           ${row('heart', 'Donaciones disponibles', s.donations.available)}
           ${row('truck', 'Entregas recibidas', s.deliveries.completed, s.deliveries.active ? `· ${fmtNum(s.deliveries.active)} en curso` : '')}
+          ${s.deliveries.distributed_at_points ? row('hand', 'Repartos en centros de acopio', s.deliveries.distributed_at_points) : ''}
           ${row('building', 'Organizaciones verificadas', s.organizations.verified)}
           ${row('box', 'Centros de acopio', s.points)}
           ${row('users', 'Voluntarios', s.volunteers)}

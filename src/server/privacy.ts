@@ -44,7 +44,20 @@ function publisher(r: Row) {
   return { kind: 'person', name: null, id: null, verified: r.owner_verification === 'verificada' };
 }
 
-export function publicPub(kind: PubKind, r: Row, items: Row[] = [], photos: string[] = []) {
+/**
+ * Inventario de un centro, visto por el público: qué tiene (lo que está libre), sin cantidades. Publicar
+ * cuánto guarda un centro en una emergencia puede atraer robos. Las cantidades las ven quienes
+ * gestionan una necesidad abierta (para pedirle), la organización del centro y coordinación.
+ */
+function hideStock(items: ReturnType<typeof publicItem>[]) {
+  return items
+    .filter((i) => num((i as { qty_free?: number }).qty_free) > 0)
+    .map((i) => ({ ...i, qty_committed: null, qty_available: null, qty_delivered: null, qty_free: null, qty_hidden: true }));
+}
+
+export function publicPub(kind: PubKind, r: Row, items: Row[] = [], photos: string[] = [], opts: { showStock?: boolean } = {}) {
+  const inventory = kind === 'donation' && flag(r.inventory);
+  const pubItems = items.map((i) => publicItem(kind, i));
   const common = {
     id: r.id,
     kind,
@@ -58,11 +71,11 @@ export function publicPub(kind: PubKind, r: Row, items: Row[] = [], photos: stri
     status: effectiveStatus(kind, r),
     verification_status: r.verification_status,
     publisher: publisher(r),
-    stale: daysSince(r.confirmed_at) > STALE_DAYS,
+    stale: !inventory && daysSince(r.confirmed_at) > STALE_DAYS,
     confirmed_at: r.confirmed_at,
     created_at: r.created_at,
     updated_at: r.updated_at,
-    items: items.map((i) => publicItem(kind, i)),
+    items: inventory && !opts.showStock ? hideStock(pubItems) : pubItems,
     photos,
   };
   if (kind === 'need') {
@@ -77,6 +90,7 @@ export function publicPub(kind: PubKind, r: Row, items: Row[] = [], photos: stri
   return {
     ...common,
     delivery_mode: r.delivery_mode,
+    inventory,
     point_id: r.point_id ?? null,
     point_name: r.point_name ?? null,
     available_from: r.available_from ?? null,
@@ -87,7 +101,7 @@ export function publicPub(kind: PubKind, r: Row, items: Row[] = [], photos: stri
 /** Vista para quien gestiona la publicación: incluye contacto, dirección y ubicación exacta. */
 export function privatePub(kind: PubKind, r: Row, items: Row[] = [], photos: string[] = []) {
   return {
-    ...publicPub(kind, r, items, photos),
+    ...publicPub(kind, r, items, photos, { showStock: true }),
     lat: (r.lat as number | null) ?? null,
     lng: (r.lng as number | null) ?? null,
     address: r.address,
@@ -133,6 +147,7 @@ export function publicPoint(r: Row) {
     status: r.status,
     org_id: r.org_id ?? null,
     org_name: r.org_name ?? null,
+    inventory_donation_id: r.inventory_donation_id ?? null,
     updated_at: r.updated_at,
   };
 }

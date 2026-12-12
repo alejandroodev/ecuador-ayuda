@@ -19,6 +19,7 @@ import { fileRoutes, MAX_UPLOAD_BYTES } from './routes/files.js';
 import { reportRoutes, verificationRoutes } from './routes/moderation.js';
 import { orgRoutes } from './routes/organizations.js';
 import { pointRoutes, volunteerRoutes } from './routes/community.js';
+import { inventoryRoutes } from './routes/inventory.js';
 import { conversationRoutes, notificationRoutes } from './routes/messages.js';
 import { adminRoutes, catalogRoutes, mapRoutes, myRoutes, statsRoutes, zoneRoutes } from './routes/platform.js';
 
@@ -84,6 +85,7 @@ export function createApp(resolve: DepsResolver) {
   api.route('/reports', reportRoutes);
   api.route('/organizations', orgRoutes);
   api.route('/volunteers', volunteerRoutes);
+  api.route('/points', inventoryRoutes);
   api.route('/points', pointRoutes);
   api.route('/conversations', conversationRoutes);
   api.route('/notifications', notificationRoutes);

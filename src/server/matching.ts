@@ -46,7 +46,7 @@ export async function findMatches(db: Db, kind: PubKind, pub: Row, items: Row[],
   const extra = other === 'need' ? 'p.urgency, p.needed_by' : 'p.delivery_mode, p.available_until';
   const rows = await db.all<Row>(
     `SELECT i.*, p.id AS pub_id, p.title, p.province_code, p.canton_code, p.locality, p.lat, p.lng,
-       p.verification_status, p.org_id, ${extra}
+       p.verification_status, p.org_id, ${other === 'donation' ? 'p.inventory, ' : ''}${extra}
      FROM ${ko.items} i JOIN ${ko.table} p ON p.id = i.${ko.fk}
      WHERE p.hidden = 0 AND p.verification_status <> 'rechazada' AND p.status IN (${open})
        AND i.category IN (${marks(categories.length)})
@@ -123,6 +123,7 @@ export async function findMatches(db: Db, kind: PubKind, pub: Row, items: Row[],
         verification_status: head.verification_status,
         urgency: head.urgency ?? null,
         delivery_mode: head.delivery_mode ?? null,
+        inventory: Number(head.inventory ?? 0) === 1,
         distance_km: km === null ? null : Math.max(1, Math.round(km)),
       },
       score,

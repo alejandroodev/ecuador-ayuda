@@ -167,6 +167,8 @@ export interface PubItem {
   label: string;
   unit: string;
   qty_committed: number;
+  /** Inventario de un centro visto por el público: se sabe qué hay, no cuánto. */
+  qty_hidden?: boolean;
   // necesidad
   qty_requested?: number;
   qty_received?: number;
@@ -205,6 +207,8 @@ export interface Pub {
   needed_by?: string | null;
   // donación
   delivery_mode?: string;
+  /** Es el inventario de un centro de acopio. */
+  inventory?: boolean;
   point_id?: string | null;
   point_name?: string | null;
   available_from?: string | null;
@@ -445,11 +449,11 @@ export interface Stats {
   province: string | null;
   needs: { open: number; critical: number; covered: number; total: number };
   donations: { available: number; total: number };
-  deliveries: { completed: number; active: number };
+  deliveries: { completed: number; active: number; distributed_at_points?: number };
   organizations: { verified: number };
   points: number;
   volunteers: number;
-  by_unit: { unit: string; pending: number; offered: number; committed: number; received: number }[];
+  by_unit: { unit: string; pending: number; offered: number; committed: number; received: number; distributed?: number }[];
   by_province: { province_code: string; open: number; critical: number; covered: number; total: number; donations: number; deliveries: number }[];
   by_category: { category: string; needs_open: number; donations_available: number; deliveries_received: number }[];
   updated_at: string;
@@ -472,7 +476,40 @@ export interface Point {
   status: string;
   org_id: string | null;
   org_name: string | null;
+  /** El inventario del centro (una donación permanente), si lo activó. */
+  inventory_donation_id: string | null;
   updated_at: string;
+}
+
+/** Un producto del inventario de un centro: lo libre para dar y lo apartado para entregas. */
+export interface StockItem {
+  id: string;
+  product_id: string | null;
+  category: string;
+  label: string;
+  unit: string;
+  free: number;
+  reserved: number;
+  expires_at: string | null;
+}
+
+export interface InventoryView {
+  point: Point;
+  inventory: { id: string; items: StockItem[] } | null;
+  can_admin: boolean;
+  left_here: { id: string; title: string; created_at: string; items: { label: string; unit: string; free: number }[] }[];
+  requests?: number;
+  to_dispatch?: number;
+  today?: { in: number; out: number };
+  history?: { kind: string; qty: number; origin: string; note: string; actor: string; created_at: string; delivery_id: string | null; label: string | null; unit: string | null }[];
+}
+
+/** Inventarios que la persona lleva (para "Dar desde el inventario"). */
+export interface MyInventory {
+  donation_id: string;
+  point_id: string;
+  point_name: string;
+  items: StockItem[];
 }
 
 export interface Org {
