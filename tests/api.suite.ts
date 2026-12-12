@@ -1,30 +1,126 @@
 // Pruebas de la API que se ejecutan igual contra SQLite y contra Postgres (PGlite).
+// Recorren los criterios de aceptación del MVP (PRD, sección 15) y la coordinación de la Fase 2.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/app.js';
 import { configFromEnv } from '../src/server/config.js';
 import type { Db } from '../src/server/db/types.js';
 import { runMigrations } from '../src/server/db/migrate.js';
 import { loadMigrationFiles } from '../src/server/db/migrate-node.js';
+import { memoryStore } from '../src/server/files/store.js';
 
 const ADMIN = { email: 'admin@ejemplo.test', password: 'clave-de-prueba-123' };
+const PASSWORD = 'clave-segura-123';
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, ...new Array(64).fill(7), 0xff, 0xd9]);
+
+// Datos personales de prueba que nunca deben aparecer en respuestas públicas.
+const NEED_PHONE = '0991234567';
+const NEED_NAME = 'María Pérez';
+const NEED_ADDRESS = 'Calle 12 y avenida principal';
+const DONOR_PHONE = '0987654321';
+const DONOR_NAME = 'Carlos Ruiz';
+const SECRET_NOTE = 'Llamar al timbre azul';
+
+type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+interface CallOpts {
+  as?: string;
+  tokens?: string[];
+  raw?: { type: string; data: Uint8Array };
+}
+
+const needBody = (over: Record<string, unknown> = {}) => ({
+  title: 'Agua y comida para familias del barrio',
+  description: 'Familias afectadas por la inundación',
+  beneficiary_type: 'familia',
+  people_count: 25,
+  province_code: '09',
+  canton_code: '0901',
+  locality: 'Barrio Las Malvinas',
+  address: NEED_ADDRESS,
+  lat: -2.170998,
+  lng: -79.922359,
+  urgency: 'critica',
+  contact_name: NEED_NAME,
+  contact_phone: NEED_PHONE,
+  share_contact: true,
+  items: [
+    { product_id: 'agua-potable', unit: 'litros', qty: 100 },
+    { product_id: 'kit-alimenticio', unit: 'kits', qty: 10 },
+    { category: 'higiene', label: 'Jabón', unit: 'unidades', qty: 30 },
+  ],
+  consent: true,
+  ...over,
+});
+
+const donationBody = (over: Record<string, unknown> = {}) => ({
+  title: 'Agua embotellada y kits de comida',
+  province_code: '09',
+  canton_code: '0901',
+  locality: 'Urdesa',
+  address: 'Bodega 4',
+  lat: -2.19,
+  lng: -79.88,
+  delivery_mode: 'entrega',
+  contact_name: DONOR_NAME,
+  contact_phone: DONOR_PHONE,
+  share_contact: true,
+  items: [
+    { product_id: 'agua-potable', unit: 'litros', qty: 60 },
+    { product_id: 'kit-alimenticio', unit: 'kits', qty: 10 },
+  ],
+  consent: true,
+  ...over,
+});
 
 export function apiSuite(name: string, makeDb: () => Promise<Db>) {
   describe(`API (${name})`, () => {
     let app: ReturnType<typeof createApp>;
-    let cookie = '';
+    const cookies = new Map<string, string>();
+    const users = new Map<string, Json>();
+    let ip = 0;
 
-    const call = async (method: string, path: string, body?: unknown, withCookie = false) => {
-      const headers: Record<string, string> = { 'x-real-ip': `10.0.0.${Math.floor(Math.random() * 250)}` };
-      if (body !== undefined) headers['content-type'] = 'application/json';
-      if (withCookie && cookie) headers.cookie = cookie;
-      const res = await app.request(`http://localhost${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      const text = await res.text();
-      return { status: res.status, data: text ? JSON.parse(text) : null, res };
-    };
+    async function call(method: string, path: string, body?: unknown, opts: CallOpts = {}) {
+      ip++;
+      const headers: Record<string, string> = {
+        'x-real-ip': `10.${(ip >> 16) & 255}.${(ip >> 8) & 255}.${ip & 255}`,
+        origin: 'http://localhost',
+      };
+      let payload: BodyInit | undefined;
+      if (opts.raw) {
+        headers['content-type'] = opts.raw.type;
+        payload = opts.raw.data as BodyInit;
+      } else if (body !== undefined) {
+        headers['content-type'] = 'application/json';
+        payload = JSON.stringify(body);
+      }
+      if (opts.as) {
+        const ck = cookies.get(opts.as);
+        if (!ck) throw new Error(`No hay sesión para ${opts.as}`);
+        headers.cookie = ck;
+      }
+      if (opts.tokens?.length) headers['x-manage-token'] = opts.tokens.join(',');
+      const res = await app.request(`http://localhost${path}`, { method, headers, body: payload });
+      const type = res.headers.get('content-type') ?? '';
+      const data: Json = type.includes('application/json') ? await res.json() : null;
+      return { status: res.status, data, res };
+    }
+
+    /** Llama y exige el código esperado (muestra el error de la API si no coincide). */
+    async function expectCall(status: number, method: string, path: string, body?: unknown, opts: CallOpts = {}): Promise<Json> {
+      const r = await call(method, path, body, opts);
+      expect(r.status, `${method} ${path}: ${JSON.stringify(r.data)}`).toBe(status);
+      return r.data;
+    }
+
+    const cookieOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0];
+
+    async function register(key: string, nameText: string, email: string) {
+      const r = await call('POST', '/api/auth/register', { name: nameText, email, password: PASSWORD, consent: true });
+      expect(r.status, JSON.stringify(r.data)).toBe(201);
+      cookies.set(key, cookieOf(r.res));
+      users.set(key, r.data.user);
+      return r.data.user;
+    }
 
     beforeAll(async () => {
       const db = await makeDb();
@@ -35,206 +131,577 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
         ADMIN_PASSWORD: ADMIN.password,
         PBKDF2_ITERATIONS: '10000',
       });
-      app = createApp(() => ({ db, config }));
+      const files = memoryStore();
+      app = createApp(() => ({ db, config, files }));
     });
 
-    it('responde /api/health', async () => {
-      const r = await call('GET', '/api/health');
-      expect(r.status).toBe(200);
-      expect(r.data.ok).toBe(true);
+    // Estado compartido entre pruebas (se ejecutan en orden).
+    let N1 = ''; // necesidad publicada sin cuenta
+    let T1 = ''; // su enlace de gestión
+    let DA = ''; // donación con cuenta (donante)
+    let DB = ''; // donación creada al ofrecer sin cuenta
+    let TB = '';
+    let N2 = ''; // necesidad de una organización
+    let N3 = ''; // necesidad del verificador
+    let ORG = '';
+    let D1 = '';
+    let D1code = '';
+    let D3 = '';
+    let item: Record<string, string> = {};
+    let cWaterA = '';
+    let cKitA = '';
+    let cWaterB = '';
+    let acceptedA = 0;
+    let acceptedB = 0;
+
+    it('responde /api/health y /api/config', async () => {
+      expect((await expectCall(200, 'GET', '/api/health')).ok).toBe(true);
+      const cfg = await expectCall(200, 'GET', '/api/config');
+      expect(cfg.photos).toBe(true);
+      expect(cfg.appName).toBe('Ecuador Ayuda');
     });
 
-    it('rechaza credenciales incorrectas y crea el primer admin con las de entorno', async () => {
+    it('cuentas: primer administrador, registro y roles', async () => {
       expect((await call('POST', '/api/auth/login', { email: ADMIN.email, password: 'mala' })).status).toBe(401);
       const r = await call('POST', '/api/auth/login', ADMIN);
       expect(r.status).toBe(200);
       expect(r.data.user.role).toBe('admin');
-      const setCookie = r.res.headers.get('set-cookie') ?? '';
-      expect(setCookie).toContain('HttpOnly');
-      cookie = setCookie.split(';')[0];
-      const me = await call('GET', '/api/auth/me', undefined, true);
-      expect(me.data.user.email).toBe(ADMIN.email);
+      expect(r.res.headers.get('set-cookie')).toContain('HttpOnly');
+      cookies.set('admin', cookieOf(r.res));
+
+      // Nadie puede registrarse con el correo reservado del administrador.
+      expect((await call('POST', '/api/auth/register', { name: 'Intruso', email: ADMIN.email, password: PASSWORD, consent: true })).status).toBe(409);
+      // Sin consentimiento no hay registro.
+      expect((await call('POST', '/api/auth/register', { name: 'Sin aviso', email: 'x@ejemplo.test', password: PASSWORD })).status).toBe(400);
+
+      await register('donante', 'Carlos Donante', 'donante@ejemplo.test');
+      await register('verif', 'Vera Verificadora', 'verif@ejemplo.test');
+      await register('org', 'Olga Organización', 'org@ejemplo.test');
+      await register('miembro', 'Mario Miembro', 'miembro@ejemplo.test');
+      await register('vol', 'Valeria Voluntaria', 'vol@ejemplo.test');
+      await register('otro', 'Óscar Otro', 'otro@ejemplo.test');
+      expect((await call('POST', '/api/auth/register', { name: 'Repetido', email: 'otro@ejemplo.test', password: PASSWORD, consent: true })).status).toBe(409);
+
+      // Solo un administrador cambia roles.
+      expect((await call('PATCH', `/api/admin/users/${users.get('verif').id}`, { role: 'verificador' }, { as: 'otro' })).status).toBe(403);
+      await expectCall(200, 'PATCH', `/api/admin/users/${users.get('verif').id}`, { role: 'verificador' }, { as: 'admin' });
+      const me = await expectCall(200, 'GET', '/api/auth/me', undefined, { as: 'verif' });
+      expect(me.user.role).toBe('verificador');
     });
 
-    let requestId = '';
-    let offerId = '';
-    let pointId = '';
+    it('publicar una necesidad sin cuenta devuelve un enlace de gestión', async () => {
+      const r = await expectCall(201, 'POST', '/api/needs', needBody());
+      N1 = r.id;
+      T1 = r.manage_token;
+      expect(T1).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+      // Sin consentimiento no se publica.
+      expect((await call('POST', '/api/needs', needBody({ consent: false }))).status).toBe(400);
+      // Provincia y cantón deben coincidir.
+      expect((await call('POST', '/api/needs', needBody({ province_code: '17', canton_code: '0901' }))).status).toBe(400);
+      // Un borrador no aparece en público.
+      const draft = await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Borrador de prueba', publish: false }));
+      const list = await expectCall(200, 'GET', '/api/needs?status=todas');
+      expect(list.items.some((n: Json) => n.id === draft.id)).toBe(false);
+    });
 
-    it('un visitante crea un pedido y la respuesta pública no incluye su contacto', async () => {
-      const r = await call('POST', '/api/requests', {
-        category: 'agua',
-        title: 'Agua para 5 familias',
-        urgency: 'alta',
-        zone: 'Barrio Centro',
-        people_count: 20,
-        lat: -5.123456,
-        lng: -80.654321,
-        contact_name: 'María',
-        contact_phone: '+51 999 888 777',
+    it('la vista pública no expone datos personales ni la ubicación exacta', async () => {
+      const list = await expectCall(200, 'GET', '/api/needs');
+      const pub = list.items.find((n: Json) => n.id === N1);
+      expect(pub).toBeTruthy();
+      expect(pub.lat).toBe(-2.17);
+      expect(pub.lng).toBe(-79.92);
+      expect(pub.publisher.name).toBeNull();
+      const detail = await expectCall(200, 'GET', `/api/needs/${N1}`);
+      for (const body of [JSON.stringify(list), JSON.stringify(detail)]) {
+        for (const secret of [NEED_PHONE, NEED_NAME, NEED_ADDRESS, '-2.170998', '-79.922359']) expect(body).not.toContain(secret);
+      }
+      item = Object.fromEntries(detail.items.map((i: Json) => [i.product_id ?? 'jabon', i.id]));
+      // La gestión exige el enlace (o la cuenta).
+      expect((await call('GET', `/api/needs/${N1}/manage`)).status).toBe(403);
+      const manage = await expectCall(200, 'GET', `/api/needs/${N1}/manage`, undefined, { tokens: [T1] });
+      expect(manage.pub.contact_phone).toBe(NEED_PHONE);
+      expect(manage.pub.lat).toBe(-2.170998);
+    });
+
+    it('filtra por provincia, categoría, urgencia y texto', async () => {
+      const has = async (qs: string) => (await expectCall(200, 'GET', `/api/needs?${qs}`)).items.some((n: Json) => n.id === N1);
+      expect(await has('province=09')).toBe(true);
+      expect(await has('province=17')).toBe(false);
+      expect(await has('canton=0901')).toBe(true);
+      expect(await has('category=higiene')).toBe(true);
+      expect(await has('category=salud')).toBe(false);
+      expect(await has('urgency=critica')).toBe(true);
+      expect(await has('urgency=baja')).toBe(false);
+      expect(await has('q=malvinas')).toBe(true);
+      expect(await has('q=jab')).toBe(true);
+      expect(await has('q=zzzz')).toBe(false);
+      const near = await expectCall(200, 'GET', '/api/needs?sort=cerca&lat=-2.2&lng=-79.9');
+      expect(near.items[0].distance_km).toBeTypeOf('number');
+    });
+
+    it('una donación con cuenta aparece en las coincidencias de la necesidad', async () => {
+      const r = await expectCall(201, 'POST', '/api/donations', donationBody(), { as: 'donante' });
+      DA = r.id;
+      expect(r.manage_token).toBeNull();
+      const m = await expectCall(200, 'GET', `/api/needs/${N1}/matches`);
+      const match = m.items.find((x: Json) => x.pub.id === DA);
+      expect(match).toBeTruthy();
+      expect(match.score).toBeGreaterThan(0);
+      expect(match.lines.length).toBeGreaterThanOrEqual(2);
+      const back = await expectCall(200, 'GET', `/api/donations/${DA}/matches`);
+      expect(back.items.some((x: Json) => x.pub.id === N1)).toBe(true);
+    });
+
+    it('proponer respeta cantidades, unidades y permisos', async () => {
+      const da = await expectCall(200, 'GET', `/api/donations/${DA}`);
+      item.waterDA = da.items.find((i: Json) => i.product_id === 'agua-potable').id;
+      item.kitDA = da.items.find((i: Json) => i.product_id === 'kit-alimenticio').id;
+      const line = (needItem: string, donationItem: string, qty: number) => ({ need_item_id: needItem, donation_item_id: donationItem, qty });
+
+      // Más de lo que falta: rechazado.
+      expect((await call('POST', '/api/commitments', { need_id: N1, donation_id: DA, lines: [line(item['agua-potable'], item.waterDA, 200)] }, { as: 'donante' })).status).toBe(409);
+      // Unidades distintas: rechazado.
+      expect((await call('POST', '/api/commitments', { need_id: N1, donation_id: DA, lines: [line(item.jabon, item.waterDA, 5)] }, { as: 'donante' })).status).toBe(400);
+      // Quien no gestiona ninguna de las dos partes no puede proponer.
+      expect((await call('POST', '/api/commitments', { need_id: N1, donation_id: DA, lines: [line(item['agua-potable'], item.waterDA, 5)] }, { as: 'otro' })).status).toBe(403);
+
+      const r = await expectCall(
+        201,
+        'POST',
+        '/api/commitments',
+        { need_id: N1, donation_id: DA, lines: [line(item['agua-potable'], item.waterDA, 60), line(item['kit-alimenticio'], item.kitDA, 4)], message: 'Puedo llevarlo mañana' },
+        { as: 'donante' },
+      );
+      [cWaterA, cKitA] = r.ids;
+      // Proponer no reserva: la donación sigue disponible.
+      const da2 = await expectCall(200, 'GET', `/api/donations/${DA}`);
+      expect(da2.status).toBe('disponible');
+      // No se repite una propuesta pendiente.
+      expect((await call('POST', '/api/commitments', { need_id: N1, donation_id: DA, lines: [line(item['agua-potable'], item.waterDA, 10)] }, { as: 'donante' })).status).toBe(409);
+    });
+
+    it('ofrecer sin cuenta crea la donación, la propuesta y el aviso', async () => {
+      const r = await expectCall(201, 'POST', '/api/commitments/offer', {
+        need_id: N1,
+        lines: [{ need_item_id: item['agua-potable'], qty: 50 }],
+        province_code: '09',
+        canton_code: '0901',
+        delivery_mode: 'retiro',
+        contact_name: 'Ana Andrade',
+        contact_phone: '0970000000',
+        share_contact: true,
+        consent: true,
       });
-      expect(r.status).toBe(201);
-      requestId = r.data.id;
-      expect(r.data.contact_phone).toBeUndefined();
-      expect(r.data.verified).toBe(false);
-
-      const list = await call('GET', '/api/requests');
-      const item = list.data.items.find((i: { id: string }) => i.id === requestId);
-      expect(item).toBeTruthy();
-      expect(item.contact_phone).toBeUndefined();
-      expect(item.contact_name).toBeUndefined();
-      expect(item.lat).toBe(-5.12);
-      expect(item.lng).toBe(-80.65);
-      // Sin sesión: el service worker puede guardar la lista para verla sin señal.
-      expect(list.res.headers.get('x-private')).toBeNull();
+      DB = r.donation_id;
+      TB = r.manage_token;
+      cWaterB = r.ids[0];
+      expect(TB).toBeTruthy();
+      const notes = await expectCall(200, 'GET', '/api/notifications', undefined, { tokens: [T1] });
+      expect(notes.unread).toBeGreaterThanOrEqual(2);
+      expect(notes.items.every((n: Json) => n.kind === 'propuesta')).toBe(true);
+      // Sin enlace no se ven los avisos de otra persona.
+      expect((await expectCall(200, 'GET', '/api/notifications')).items).toHaveLength(0);
     });
 
-    it('el coordinador ve el contacto y la ubicación exacta', async () => {
-      const r = await call('GET', `/api/requests/${requestId}`, undefined, true);
-      expect(r.data.contact_phone).toBe('+51 999 888 777');
-      expect(r.data.lat).toBeCloseTo(-5.123456, 5);
-      // Con sesión: marcada como privada para que el service worker no la guarde.
-      expect(r.res.headers.get('x-private')).toBe('1');
-      const list = await call('GET', '/api/requests', undefined, true);
-      expect(list.res.headers.get('x-private')).toBe('1');
+    it('aceptar dos propuestas a la vez nunca supera lo pedido', async () => {
+      // Quien propuso no puede aceptar su propia propuesta.
+      expect((await call('POST', `/api/commitments/${cKitA}/accept`, {}, { as: 'donante' })).status).toBe(403);
+
+      const [a, b] = await Promise.all([
+        call('POST', `/api/commitments/${cWaterA}/accept`, {}, { tokens: [T1] }),
+        call('POST', `/api/commitments/${cWaterB}/accept`, {}, { tokens: [T1] }),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      // La que falló se acepta por lo que queda (aceptar menos de lo propuesto).
+      if (a.status === 200) {
+        acceptedA = 60;
+        acceptedB = 40;
+        await expectCall(200, 'POST', `/api/commitments/${cWaterB}/accept`, { qty: 40 }, { tokens: [T1] });
+      } else {
+        acceptedB = 50;
+        acceptedA = 50;
+        await expectCall(200, 'POST', `/api/commitments/${cWaterA}/accept`, { qty: 50 }, { tokens: [T1] });
+      }
+      // La misma propuesta aceptada dos veces a la vez: solo una vale.
+      const [k1, k2] = await Promise.all([
+        call('POST', `/api/commitments/${cKitA}/accept`, {}, { tokens: [T1] }),
+        call('POST', `/api/commitments/${cKitA}/accept`, {}, { tokens: [T1] }),
+      ]);
+      expect([k1.status, k2.status].sort()).toEqual([200, 409]);
+
+      const n1 = await expectCall(200, 'GET', `/api/needs/${N1}`);
+      const water = n1.items.find((i: Json) => i.id === item['agua-potable']);
+      expect(water.qty_committed).toBe(100);
+      expect(water.qty_pending).toBe(0);
+      expect(n1.status).toBe('parcialmente_cubierta');
+      const da = await expectCall(200, 'GET', `/api/donations/${DA}`);
+      expect(da.status).toBe('parcialmente_comprometida');
     });
 
-    it('valida los datos y responde en español', async () => {
-      const r = await call('POST', '/api/requests', { category: 'agua', title: 'x' });
-      expect(r.status).toBe(400);
-      expect(r.data.error).toMatch(/Datos inválidos/);
+    it('una donación puede repartirse entre varias necesidades', async () => {
+      ORG = (await expectCall(201, 'POST', '/api/organizations', { name: 'Fundación Manos Unidas', kind: 'fundacion', province_code: '09', canton_code: '0901' }, { as: 'org' })).id;
+      const n2 = await expectCall(
+        201,
+        'POST',
+        '/api/needs',
+        needBody({
+          title: 'Kits para el albergue municipal',
+          beneficiary_type: 'albergue',
+          org_id: ORG,
+          lat: null,
+          lng: null,
+          urgency: 'alta',
+          items: [{ product_id: 'kit-alimenticio', unit: 'kits', qty: 20 }],
+        }),
+        { as: 'org' },
+      );
+      N2 = n2.id;
+      // Pedir más de lo libre en la donación: rechazado (quedan 6 kits sin comprometer).
+      expect((await call('POST', '/api/commitments/request', { need_id: N2, donation_id: DA, lines: [{ donation_item_id: item.kitDA, qty: 7 }] }, { as: 'org' })).status).toBe(409);
+      const r = await expectCall(201, 'POST', '/api/commitments/request', { need_id: N2, donation_id: DA, lines: [{ donation_item_id: item.kitDA, qty: 5 }] }, { as: 'org' });
+      // La responde quien dona.
+      expect((await call('POST', `/api/commitments/${r.ids[0]}/accept`, {}, { as: 'org' })).status).toBe(403);
+      await expectCall(200, 'POST', `/api/commitments/${r.ids[0]}/accept`, {}, { as: 'donante' });
+      const da = await expectCall(200, 'GET', `/api/donations/${DA}`);
+      expect(da.items.find((i: Json) => i.id === item.kitDA).qty_free).toBe(1);
     });
 
-    it('ignora en silencio los envíos con el campo trampa', async () => {
-      const r = await call('POST', '/api/requests', { website: 'spam', category: 'agua' });
-      expect(r.status).toBe(201);
+    it('cancelar un compromiso aceptado libera la cantidad', async () => {
+      expect((await call('POST', `/api/commitments/${cWaterB}/cancel`, { reason: 'x' }, { as: 'otro' })).status).toBe(403);
+      await expectCall(200, 'POST', `/api/commitments/${cWaterB}/cancel`, { reason: 'Se dañó el vehículo' }, { tokens: [TB] });
+      const n1 = await expectCall(200, 'GET', `/api/needs/${N1}`);
+      const water = n1.items.find((i: Json) => i.id === item['agua-potable']);
+      expect(water.qty_committed).toBe(acceptedA);
+      expect(water.qty_pending).toBe(acceptedB);
+      const db = await expectCall(200, 'GET', `/api/donations/${DB}`);
+      expect(db.status).toBe('disponible');
+      const manage = await expectCall(200, 'GET', `/api/needs/${N1}/manage`, undefined, { tokens: [T1] });
+      expect(manage.movements.some((m: Json) => m.kind === 'liberacion' && m.qty === -acceptedB)).toBe(true);
     });
 
-    it('un donante ofrece una donación para el pedido', async () => {
-      const r = await call('POST', '/api/offers', {
-        category: 'agua',
-        title: '50 bidones de agua',
-        quantity: '50 bidones',
-        donor_name: 'Tienda El Sol',
-        donor_phone: '988 777 666',
-        zone: 'Centro',
-        request_id: requestId,
-      });
-      expect(r.status).toBe(201);
-      expect(r.data.donor_phone).toBeUndefined();
-      offerId = r.data.id;
-    });
+    it('entregas en dos viajes con recepción parcial, confirmada solo por quien recibe', async () => {
+      const stats0 = await expectCall(200, 'GET', '/api/stats');
+      expect(stats0.by_unit.find((u: Json) => u.unit === 'litros')?.received ?? 0).toBe(0);
 
-    it('solo el personal crea puntos de acopio', async () => {
-      const body = { name: 'Parroquia San José', type: 'acopio', lat: -5.19, lng: -80.63, schedule: '8:00 a 18:00' };
-      expect((await call('POST', '/api/points', body)).status).toBe(401);
-      const r = await call('POST', '/api/points', body, true);
-      expect(r.status).toBe(201);
-      pointId = r.data.id;
-      const list = await call('GET', '/api/points');
-      expect(list.data.items.some((p: { id: string }) => p.id === pointId)).toBe(true);
-    });
-
-    let code = '';
-    let deliveryId = '';
-
-    it('crea una entrega, cambia su estado y actualiza el pedido y la oferta', async () => {
-      const r = await call(
+      const r = await expectCall(
+        201,
         'POST',
         '/api/deliveries',
-        { request_id: requestId, offer_id: offerId, point_id: pointId, responsible: 'Brigada Norte' },
-        true,
+        {
+          need_id: N1,
+          donation_id: DA,
+          transport_mode: 'donante',
+          lines: [
+            { commitment_id: cWaterA, qty: 30 },
+            { commitment_id: cKitA, qty: 4 },
+          ],
+          notes: SECRET_NOTE,
+          transporter_name: 'Pedro Chofer',
+          transporter_phone: '0961111111',
+        },
+        { as: 'donante' },
       );
-      expect(r.status).toBe(201);
-      code = r.data.code;
-      deliveryId = r.data.id;
-      expect(code).toMatch(/^ENT-[2-9A-Z]{6}$/);
-      expect(r.data.events).toHaveLength(1);
+      D1 = r.id;
+      D1code = r.code;
+      expect(D1code).toMatch(/^ENT-[A-Z0-9]{6}$/);
+      // No se puede planificar más de lo comprometido pendiente.
+      expect((await call('POST', '/api/deliveries', { need_id: N1, donation_id: DA, transport_mode: 'donante', lines: [{ commitment_id: cWaterA, qty: acceptedA }] }, { as: 'donante' })).status).toBe(409);
+      // Un compromiso cancelado no se entrega.
+      expect((await call('POST', '/api/deliveries', { need_id: N1, donation_id: DB, transport_mode: 'donante', lines: [{ commitment_id: cWaterB, qty: 1 }] }, { tokens: [TB] })).status).toBe(409);
 
-      let req = await call('GET', `/api/requests/${requestId}`);
-      expect(req.data.status).toBe('en_proceso');
+      const d = await expectCall(200, 'GET', `/api/deliveries/${D1}`, undefined, { as: 'donante' });
+      const waterLine = d.lines.find((l: Json) => l.unit === 'litros').id;
+      const kitLine = d.lines.find((l: Json) => l.unit === 'kits').id;
+      expect(d.need.contact.phone).toBe(NEED_PHONE); // la contraparte autorizó compartirlo
+      expect((await call('GET', `/api/deliveries/${D1}`, undefined, { as: 'otro' })).status).toBe(403);
 
-      const upd = await call('PATCH', `/api/deliveries/${deliveryId}`, { status: 'en_camino', note: 'Salió el camión' }, true);
-      expect(upd.status).toBe(200);
-      const done = await call('PATCH', `/api/deliveries/${deliveryId}`, { status: 'entregado' }, true);
-      expect(done.data.status).toBe('entregado');
-      expect(done.data.events).toHaveLength(3);
+      await expectCall(200, 'POST', `/api/deliveries/${D1}/dispatch`, { lines: [{ line_id: waterLine, qty: 30 }, { line_id: kitLine, qty: 4 }] }, { as: 'donante' });
 
-      req = await call('GET', `/api/requests/${requestId}`);
-      expect(req.data.status).toBe('atendido');
-      const off = await call('GET', `/api/offers/${offerId}`);
-      expect(off.data.status).toBe('entregada');
+      // Solo quien recibe (o coordinación) confirma la recepción.
+      expect((await call('POST', `/api/deliveries/${D1}/receive`, { lines: [{ line_id: waterLine, qty: 30 }] }, { as: 'donante' })).status).toBe(403);
+      expect((await call('POST', `/api/deliveries/${D1}/receive`, { lines: [{ line_id: waterLine, qty: 30 }] })).status).toBe(403);
+
+      const partial = await expectCall(200, 'POST', `/api/deliveries/${D1}/receive`, { lines: [{ line_id: waterLine, qty: 30 }, { line_id: kitLine, qty: 3 }], note: 'Faltó un kit' }, { tokens: [T1] });
+      expect(partial.status).toBe('recibida_parcial');
+      let n1 = await expectCall(200, 'GET', `/api/needs/${N1}`);
+      expect(n1.items.find((i: Json) => i.id === item['agua-potable']).qty_received).toBe(30);
+      expect(n1.items.find((i: Json) => i.id === item['kit-alimenticio']).qty_received).toBe(3);
+      // Recibir más de lo planificado: rechazado.
+      expect((await call('POST', `/api/deliveries/${D1}/receive`, { lines: [{ line_id: kitLine, qty: 2 }] }, { tokens: [T1] })).status).toBe(409);
+      const done = await expectCall(200, 'POST', `/api/deliveries/${D1}/receive`, { lines: [{ line_id: kitLine, qty: 1 }] }, { tokens: [T1] });
+      expect(done.status).toBe('recibida');
+      expect((await call('POST', `/api/deliveries/${D1}/receive`, { lines: [{ line_id: kitLine, qty: 1 }] }, { tokens: [T1] })).status).toBe(409);
+
+      // Segundo viaje con el resto del agua.
+      const d2 = await expectCall(201, 'POST', '/api/deliveries', { need_id: N1, donation_id: DA, transport_mode: 'beneficiario', lines: [{ commitment_id: cWaterA, qty: acceptedA - 30 }] }, { tokens: [T1] });
+      const d2detail = await expectCall(200, 'GET', `/api/deliveries/${d2.id}`, undefined, { tokens: [T1] });
+      const end = await expectCall(200, 'POST', `/api/deliveries/${d2.id}/receive`, { lines: [{ line_id: d2detail.lines[0].id, qty: acceptedA - 30 }] }, { tokens: [T1] });
+      expect(end.status).toBe('recibida');
+
+      n1 = await expectCall(200, 'GET', `/api/needs/${N1}`);
+      expect(n1.items.find((i: Json) => i.id === item['agua-potable']).qty_received).toBe(acceptedA);
+      const manage = await expectCall(200, 'GET', `/api/needs/${N1}/manage`, undefined, { tokens: [T1] });
+      expect(manage.commitments.find((c: Json) => c.id === cWaterA).status).toBe('cumplido');
+      expect(manage.commitments.find((c: Json) => c.id === cKitA).status).toBe('cumplido');
+
+      // Estadísticas: solo cuenta lo confirmado por quien recibe.
+      const stats = await expectCall(200, 'GET', '/api/stats');
+      expect(stats.by_unit.find((u: Json) => u.unit === 'litros').received).toBe(acceptedA);
+      expect(stats.by_unit.find((u: Json) => u.unit === 'kits').received).toBe(4);
+      expect(stats.deliveries.completed).toBe(2);
     });
 
-    it('el seguimiento público por código no expone datos personales', async () => {
-      const r = await call('GET', `/api/track/${code.toLowerCase()}`);
-      expect(r.status).toBe(200);
-      expect(r.data.status).toBe('entregado');
-      expect(r.data.point_name).toBe('Parroquia San José');
-      expect(JSON.stringify(r.data)).not.toContain('999 888 777');
-      expect(JSON.stringify(r.data)).not.toContain('988 777 666');
-      expect(r.data.id).toBeUndefined();
-      expect((await call('GET', '/api/track/ENT-XXXXXX')).status).toBe(404);
+    it('cada cambio de cantidad queda en el historial con su responsable', async () => {
+      const manage = await expectCall(200, 'GET', `/api/needs/${N1}/manage`, undefined, { tokens: [T1] });
+      const kinds = new Set(manage.movements.map((m: Json) => m.kind));
+      for (const k of ['publicacion', 'compromiso', 'liberacion', 'recepcion']) expect(kinds.has(k)).toBe(true);
+      expect(manage.movements.every((m: Json) => typeof m.actor === 'string' && m.actor.length > 0)).toBe(true);
+      const dm = await expectCall(200, 'GET', `/api/donations/${DA}/manage`, undefined, { as: 'donante' });
+      expect(dm.movements.some((m: Json) => m.kind === 'despacho')).toBe(true);
     });
 
-    it('las entregas requieren sesión', async () => {
-      expect((await call('GET', '/api/deliveries')).status).toBe(401);
+    it('no se cierra ni se reduce lo que tiene compromisos pendientes', async () => {
+      expect((await call('PATCH', `/api/needs/${N2}`, { status: 'cerrada' }, { as: 'org' })).status).toBe(409);
+      const n2 = await expectCall(200, 'GET', `/api/needs/${N2}`);
+      expect((await call('PATCH', `/api/needs/${N2}/items/${n2.items[0].id}`, { qty: 3 }, { as: 'org' })).status).toBe(409);
+      await expectCall(200, 'PATCH', `/api/needs/${N2}/items/${n2.items[0].id}`, { qty: 25 }, { as: 'org' });
+      // Quien no publicó no edita.
+      expect((await call('PATCH', `/api/needs/${N1}`, { title: 'Cambiado por otro' }, { as: 'otro' })).status).toBe(403);
+      await expectCall(200, 'PATCH', `/api/needs/${N1}`, { title: 'Agua y comida para 25 familias' }, { tokens: [T1] });
     });
 
-    it('publica alertas vigentes y oculta las vencidas', async () => {
-      const future = new Date(Date.now() + 3600_000).toISOString();
-      const past = new Date(Date.now() - 3600_000).toISOString();
-      await call('POST', '/api/alerts', { kind: 'lluvia', level: 'naranja', title: 'Lluvias fuertes esta noche', lat: -5.19, lng: -80.63, radius_km: 30, expires_at: future }, true);
-      await call('POST', '/api/alerts', { kind: 'lluvia', level: 'rojo', title: 'Alerta antigua', expires_at: past }, true);
-      await call('POST', '/api/alerts', { kind: 'ayuda', level: 'amarillo', title: 'Reparto de víveres el sábado' }, true);
-      const r = await call('GET', '/api/alerts');
-      const titles = r.data.items.map((a: { title: string }) => a.title);
-      expect(titles).toContain('Lluvias fuertes esta noche');
-      expect(titles).toContain('Reparto de víveres el sábado');
-      expect(titles).not.toContain('Alerta antigua');
-      const ayuda = r.data.items.find((a: { kind: string }) => a.kind === 'ayuda');
-      expect(ayuda.level).toBe('info');
+    it('el seguimiento por código es público y sin datos personales', async () => {
+      const t = await expectCall(200, 'GET', `/api/track/${D1code.toLowerCase()}`);
+      expect(t.status).toBe('recibida');
+      expect(t.events.length).toBeGreaterThanOrEqual(3);
+      const body = JSON.stringify(t);
+      for (const secret of [NEED_NAME, NEED_PHONE, DONOR_NAME, DONOR_PHONE, SECRET_NOTE, 'Pedro Chofer', '0961111111', 'Faltó un kit']) {
+        expect(body).not.toContain(secret);
+      }
+      expect((await call('GET', '/api/track/ENT-ZZZZZZ')).status).toBe(404);
     });
 
-    it('editar un campo no borra los demás', async () => {
-      const r = await call('PATCH', `/api/points/${pointId}`, { needs: 'Agua y frazadas' }, true);
-      expect(r.status).toBe(200);
-      expect(r.data.schedule).toBe('8:00 a 18:00');
-      expect(r.data.needs).toBe('Agua y frazadas');
+    it('el contacto solo se comparte con la contraparte de un compromiso aceptado', async () => {
+      const c = await expectCall(200, 'GET', `/api/needs/${N1}/contact`, undefined, { as: 'donante' });
+      expect(c.contact_phone).toBe(NEED_PHONE);
+      expect((await call('GET', `/api/needs/${N1}/contact`, undefined, { as: 'otro' })).status).toBe(403);
+      expect((await call('GET', `/api/needs/${N1}/contact`)).status).toBe(403);
+      const back = await expectCall(200, 'GET', `/api/donations/${DA}/contact`, undefined, { tokens: [T1] });
+      expect(back.contact_phone).toBe(DONOR_PHONE);
     });
 
-    it('el coordinador puede ocultar un pedido', async () => {
-      await call('PATCH', `/api/requests/${requestId}`, { hidden: true }, true);
-      expect((await call('GET', `/api/requests/${requestId}`)).status).toBe(404);
-      const all = await call('GET', '/api/requests?all=1&status=atendido', undefined, true);
-      expect(all.data.items.some((i: { id: string }) => i.id === requestId)).toBe(true);
+    it('mensajes entre las partes y consultas, con avisos', async () => {
+      const conv = (await expectCall(201, 'POST', '/api/conversations', { need_id: N1, donation_id: DA }, { as: 'donante' })).id;
+      expect((await expectCall(200, 'POST', '/api/conversations', { need_id: N1, donation_id: DA }, { tokens: [T1] })).id).toBe(conv);
+      await expectCall(201, 'POST', `/api/conversations/${conv}/messages`, { body: 'Llego mañana a las 9' }, { as: 'donante' });
+      let list = await expectCall(200, 'GET', '/api/conversations', undefined, { tokens: [T1] });
+      expect(list.items.find((x: Json) => x.id === conv).unread).toBe(1);
+      const thread = await expectCall(200, 'GET', `/api/conversations/${conv}`, undefined, { tokens: [T1] });
+      expect(thread.messages).toHaveLength(1);
+      expect(thread.messages[0].mine).toBe(false);
+      list = await expectCall(200, 'GET', '/api/conversations', undefined, { tokens: [T1] });
+      expect(list.items.find((x: Json) => x.id === conv).unread).toBe(0);
+      await expectCall(201, 'POST', `/api/conversations/${conv}/messages`, { body: 'Perfecto, aquí estaremos' }, { tokens: [T1] });
+      const notes = await expectCall(200, 'GET', '/api/notifications', undefined, { as: 'donante' });
+      expect(notes.items.some((n: Json) => n.kind === 'mensaje')).toBe(true);
+      await expectCall(200, 'POST', '/api/notifications/read', {}, { as: 'donante' });
+      expect((await expectCall(200, 'GET', '/api/notifications/count', undefined, { as: 'donante' })).unread).toBe(0);
+      // Terceros no leen la conversación.
+      expect((await call('GET', `/api/conversations/${conv}`, undefined, { as: 'otro' })).status).toBe(403);
+      // Consulta de una persona con cuenta sobre una publicación ajena.
+      const q = (await expectCall(201, 'POST', '/api/conversations', { need_id: N1 }, { as: 'otro' })).id;
+      await expectCall(201, 'POST', `/api/conversations/${q}/messages`, { body: '¿Siguen necesitando jabón?' }, { as: 'otro' });
+      list = await expectCall(200, 'GET', '/api/conversations', undefined, { tokens: [T1] });
+      expect(list.items.some((x: Json) => x.id === q)).toBe(true);
+      expect((await call('POST', '/api/conversations', { need_id: N1 })).status).toBe(401);
     });
 
-    it('el admin gestiona usuarios y un coordinador no puede', async () => {
-      const r = await call('POST', '/api/users', { name: 'Coordinadora', email: 'coord@ejemplo.test', password: 'otra-clave-123', role: 'coordinador' }, true);
-      expect(r.status).toBe(201);
-      const adminCookie = cookie;
-      const login = await call('POST', '/api/auth/login', { email: 'coord@ejemplo.test', password: 'otra-clave-123' });
-      expect(login.status).toBe(200);
-      cookie = (login.res.headers.get('set-cookie') ?? '').split(';')[0];
-      expect((await call('GET', '/api/users', undefined, true)).status).toBe(403);
-      expect((await call('GET', '/api/deliveries', undefined, true)).status).toBe(200);
-      cookie = adminCookie;
+    it('fotos públicas de publicaciones y evidencias privadas de entregas', async () => {
+      const raw = { type: 'image/jpeg', data: JPEG };
+      expect((await call('POST', `/api/files?entity_type=need&entity_id=${N1}`, undefined, { raw })).status).toBe(403);
+      expect((await call('POST', `/api/files?entity_type=need&entity_id=${N1}`, undefined, { raw: { type: 'image/jpeg', data: new TextEncoder().encode('no soy una foto') }, tokens: [T1] })).status).toBe(415);
+      const photo = (await expectCall(201, 'POST', `/api/files?entity_type=need&entity_id=${N1}`, undefined, { raw, tokens: [T1] })).id;
+      const pub = await call('GET', `/api/files/${photo}`);
+      expect(pub.status).toBe(200);
+      expect(pub.res.headers.get('content-type')).toBe('image/jpeg');
+      expect(pub.res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect((await expectCall(200, 'GET', `/api/needs/${N1}`)).photos).toContain(photo);
+
+      const ev = (await expectCall(201, 'POST', `/api/files?entity_type=delivery&entity_id=${D1}`, undefined, { raw, tokens: [T1] })).id;
+      expect((await call('GET', `/api/files/${ev}`)).status).toBe(403);
+      expect((await call('GET', `/api/files/${ev}`, undefined, { as: 'otro' })).status).toBe(403);
+      const mine = await call('GET', `/api/files/${ev}`, undefined, { as: 'donante' });
+      expect(mine.status).toBe(200);
+      expect(mine.res.headers.get('x-private')).toBe('1');
+      expect(mine.res.headers.get('cache-control')).toContain('no-store');
+      expect((await expectCall(200, 'GET', `/api/deliveries/${D1}`, undefined, { tokens: [T1] })).photos).toContain(ev);
     });
 
-    it('rechaza cuerpos que no son JSON', async () => {
-      const res = await app.request('http://localhost/api/requests', {
-        method: 'POST',
-        headers: { 'content-type': 'text/plain', origin: 'https://otro-sitio.test' },
-        body: 'hola',
-      });
-      expect([403, 415]).toContain(res.status);
+    it('verificación: con motivo, con historial y nunca de lo propio', async () => {
+      N3 = (await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Necesidad del verificador', items: [{ product_id: 'arroz', unit: 'kg', qty: 50 }] }), { as: 'verif' })).id;
+      expect((await call('POST', '/api/verifications', { entity_type: 'need', entity_id: N3, status: 'verificada' }, { as: 'verif' })).status).toBe(403);
+      expect((await call('POST', '/api/verifications', { entity_type: 'need', entity_id: N1, status: 'verificada' }, { as: 'otro' })).status).toBe(403);
+      expect((await call('POST', '/api/verifications', { entity_type: 'need', entity_id: N1, status: 'rechazada' }, { as: 'verif' })).status).toBe(400);
+      expect((await call('POST', '/api/verifications', { entity_type: 'need', entity_id: N1, status: 'en_revision' }, { as: 'verif' })).status).toBe(400);
+      await expectCall(200, 'POST', '/api/verifications', { entity_type: 'need', entity_id: N1, status: 'verificada' }, { as: 'verif' });
+      expect((await expectCall(200, 'GET', `/api/needs/${N1}`)).verification_status).toBe('verificada');
+      expect((await expectCall(200, 'GET', '/api/needs?verified=1')).items.map((n: Json) => n.id)).toContain(N1);
+
+      const queue = await expectCall(200, 'GET', '/api/verifications/queue', undefined, { as: 'verif' });
+      expect(queue.needs.some((n: Json) => n.id === N3)).toBe(true);
+      await expectCall(200, 'POST', '/api/verifications', { entity_type: 'need', entity_id: N3, status: 'rechazada', reason: 'No se pudo confirmar la información' }, { as: 'admin' });
+      expect((await call('GET', `/api/needs/${N3}`)).status).toBe(404);
+      const own = await expectCall(200, 'GET', `/api/needs/${N3}/manage`, undefined, { as: 'verif' });
+      expect(own.pub.status).toBe('rechazada');
+      expect(own.verifications[0].reason).toContain('No se pudo');
+      const notes = await expectCall(200, 'GET', '/api/notifications', undefined, { as: 'verif' });
+      expect(notes.items.some((n: Json) => n.kind === 'verificacion')).toBe(true);
+      const history = await expectCall(200, 'GET', `/api/verifications/history?entity_type=need&entity_id=${N1}`, undefined, { as: 'admin' });
+      expect(history.items[0].reviewer).toBe('Vera Verificadora');
+
+      // Organizaciones: tampoco se verifican a sí mismas.
+      await expectCall(200, 'POST', '/api/verifications', { entity_type: 'organization', entity_id: ORG, status: 'verificada' }, { as: 'verif' });
+      expect((await expectCall(200, 'GET', `/api/organizations/${ORG}`)).verification_status).toBe('verificada');
+      // Sin compromiso entre ambas no hay conversación entre partes.
+      expect((await call('POST', '/api/conversations', { need_id: N3, donation_id: DA }, { as: 'donante' })).status).toBe(409);
     });
 
-    it('cuenta las estadísticas', async () => {
-      const r = await call('GET', '/api/stats');
-      expect(r.status).toBe(200);
-      expect(r.data.delivered).toBe(1);
-      expect(r.data.points).toBe(1);
+    it('denuncias: cualquiera denuncia y coordinación oculta', async () => {
+      const spam = (await expectCall(201, 'POST', '/api/donations', donationBody({ title: 'Vendo celulares baratos' }), { as: 'otro' })).id;
+      await expectCall(201, 'POST', '/api/reports', { entity_type: 'donation', entity_id: spam, reason: 'spam', details: 'Es publicidad' });
+      expect((await call('POST', '/api/reports', { entity_type: 'donation', entity_id: 'no-existe-1234', reason: 'spam' })).status).toBe(404);
+      expect((await call('GET', '/api/reports', undefined, { as: 'otro' })).status).toBe(403);
+      const reports = await expectCall(200, 'GET', '/api/reports', undefined, { as: 'verif' });
+      const rep = reports.items.find((r: Json) => r.entity_id === spam);
+      expect(rep.entity_title).toBe('Vendo celulares baratos');
+      await expectCall(200, 'PATCH', `/api/reports/${rep.id}`, { status: 'resuelta', resolution: 'Publicidad', hide: true }, { as: 'verif' });
+      expect((await call('GET', `/api/donations/${spam}`)).status).toBe(404);
+      expect((await expectCall(200, 'GET', '/api/donations?status=todas')).items.some((d: Json) => d.id === spam)).toBe(false);
+    });
+
+    it('organizaciones: miembros, permisos y estadísticas', async () => {
+      await expectCall(201, 'POST', `/api/organizations/${ORG}/members`, { email: 'miembro@ejemplo.test' }, { as: 'org' });
+      expect((await call('POST', `/api/organizations/${ORG}/members`, { email: 'miembro@ejemplo.test' }, { as: 'org' })).status).toBe(409);
+      expect((await call('POST', `/api/organizations/${ORG}/members`, { email: 'nadie@ejemplo.test' }, { as: 'org' })).status).toBe(404);
+      expect((await call('POST', `/api/organizations/${ORG}/members`, { email: 'otro@ejemplo.test' }, { as: 'miembro' })).status).toBe(403);
+      // Un miembro gestiona las publicaciones de su organización; otros no.
+      await expectCall(200, 'GET', `/api/needs/${N2}/manage`, undefined, { as: 'miembro' });
+      expect((await call('GET', `/api/needs/${N2}/manage`, undefined, { as: 'otro' })).status).toBe(403);
+      // La organización necesita al menos un administrador.
+      expect((await call('DELETE', `/api/organizations/${ORG}/members/${users.get('org').id}`, undefined, { as: 'org' })).status).toBe(409);
+      const org = await expectCall(200, 'GET', `/api/organizations/${ORG}`);
+      expect(org.stats.needs).toBe(1);
+      expect(org.ruc).toBeUndefined();
+      const list = await expectCall(200, 'GET', '/api/organizations?verified=1');
+      expect(list.items[0].open_needs).toBe(1);
+      const me = await expectCall(200, 'GET', '/api/auth/me', undefined, { as: 'miembro' });
+      expect(me.orgs[0].id).toBe(ORG);
+    });
+
+    it('voluntariado: un voluntario toma un traslado', async () => {
+      const manage = await expectCall(200, 'GET', `/api/needs/${N2}/manage`, undefined, { as: 'org' });
+      const cm = manage.commitments.find((c: Json) => c.status === 'aceptado');
+      D3 = (await expectCall(201, 'POST', '/api/deliveries', { need_id: N2, donation_id: DA, transport_mode: 'voluntario', lines: [{ commitment_id: cm.id, qty: 5 }] }, { as: 'org' })).id;
+      expect((await call('POST', `/api/deliveries/${D3}/take`, undefined, { as: 'vol' })).status).toBe(403); // falta el perfil
+      await expectCall(200, 'PUT', '/api/volunteers/me', { province_code: '09', canton_code: '0901', has_vehicle: true, vehicle_type: 'Camioneta', availability: 'Fines de semana' }, { as: 'vol' });
+      const tasks = await expectCall(200, 'GET', '/api/deliveries?scope=tasks', undefined, { as: 'vol' });
+      expect(tasks.items.some((t: Json) => t.id === D3)).toBe(true);
+      expect(JSON.stringify(tasks)).not.toContain(NEED_PHONE);
+      await expectCall(200, 'POST', `/api/deliveries/${D3}/take`, undefined, { as: 'vol' });
+      expect((await call('POST', `/api/deliveries/${D3}/take`, undefined, { as: 'vol' })).status).toBe(409);
+      const d = await expectCall(200, 'GET', `/api/deliveries/${D3}`, undefined, { as: 'vol' });
+      expect(d.viewer.transporter).toBe(true);
+      expect(d.status).toBe('coordinada');
+      const staffList = await expectCall(200, 'GET', '/api/volunteers', undefined, { as: 'verif' });
+      expect(staffList.items.some((v: Json) => v.user_id === users.get('vol').id)).toBe(true);
+      expect((await call('GET', '/api/volunteers', undefined, { as: 'vol' })).status).toBe(403);
+      // Las partes ven el cambio de estado.
+      await expectCall(200, 'PATCH', `/api/deliveries/${D3}`, { status: 'en_transito', note: 'Saliendo' }, { as: 'vol' });
+    });
+
+    it('centros de acopio y mapa nacional sin datos privados', async () => {
+      expect((await call('POST', '/api/points', { name: 'Centro X', type: 'acopio', province_code: '09', canton_code: '0901', lat: -2.2, lng: -79.9 }, { as: 'otro' })).status).toBe(403);
+      const point = (await expectCall(201, 'POST', '/api/points', { name: 'Coliseo Voltaire Paladines', type: 'acopio', province_code: '09', canton_code: '0901', lat: -2.2, lng: -79.9, accepts: ['alimentacion', 'higiene'], schedule: '08:00–18:00' }, { as: 'verif' })).id;
+      const map = await expectCall(200, 'GET', '/api/map');
+      const n1 = map.needs.find((n: Json) => n.id === N1);
+      expect(n1).toMatchObject({ lat: -2.17, lng: -79.92, approx: false });
+      const n2 = map.needs.find((n: Json) => n.id === N2);
+      expect(n2.approx).toBe(true);
+      expect(Math.abs(n2.lat - -2.17)).toBeLessThan(0.2);
+      expect(map.points.some((p: Json) => p.id === point)).toBe(true);
+      expect(map.donations.some((d: Json) => d.id === DB)).toBe(true);
+      expect(map.deliveries.length).toBe(1);
+      const body = JSON.stringify(map);
+      for (const secret of [NEED_PHONE, NEED_NAME, NEED_ADDRESS, DONOR_PHONE, DONOR_NAME, '-2.170998']) expect(body).not.toContain(secret);
+      const filtered = await expectCall(200, 'GET', '/api/map?layers=needs&province=17');
+      expect(filtered.needs).toHaveLength(0);
+      const box = await expectCall(200, 'GET', '/api/map?layers=needs&bbox=-2.3,-80.0,-2.1,-79.8');
+      expect(box.needs.some((n: Json) => n.id === N1)).toBe(true);
+    });
+
+    it('estadísticas públicas por provincia y categoría', async () => {
+      const s = await expectCall(200, 'GET', '/api/stats');
+      expect(s.needs.open).toBeGreaterThanOrEqual(2);
+      expect(s.organizations.verified).toBe(1);
+      expect(s.points).toBe(1);
+      expect(s.volunteers).toBe(1);
+      expect(s.by_province.find((p: Json) => p.province_code === '09').open).toBeGreaterThanOrEqual(2);
+      expect(s.by_category.find((c: Json) => c.category === 'alimentacion').deliveries_received).toBe(2);
+      const byProv = await expectCall(200, 'GET', '/api/stats?province=17');
+      expect(byProv.needs.open).toBe(0);
+    });
+
+    it('panel personal por enlace y vincular publicaciones a una cuenta', async () => {
+      const mine = await expectCall(200, 'GET', '/api/my', undefined, { tokens: [T1] });
+      const n1 = mine.needs.find((n: Json) => n.id === N1);
+      expect(n1.via).toBe('enlace');
+      expect(n1.contact_phone).toBe(NEED_PHONE);
+      await register('donanteB', 'Ana Andrade', 'ana@ejemplo.test');
+      const claimed = await expectCall(200, 'POST', '/api/auth/claim', undefined, { as: 'donanteB', tokens: [TB] });
+      expect(claimed.donations).toBe(1);
+      const after = await expectCall(200, 'GET', '/api/my', undefined, { as: 'donanteB' });
+      expect(after.donations.find((d: Json) => d.id === DB).via).toBe('cuenta');
+      expect((await expectCall(200, 'GET', '/api/my')).needs ?? []).toHaveLength(0);
+    });
+
+    it('administración: usuarios, contraseñas, catálogo y moderación', async () => {
+      expect((await call('GET', '/api/admin/users', undefined, { as: 'verif' })).status).toBe(403);
+      const list = await expectCall(200, 'GET', '/api/admin/users', undefined, { as: 'admin' });
+      expect(list.items.length).toBeGreaterThanOrEqual(8);
+      // Debe quedar al menos un administrador.
+      const adminId = list.items.find((u: Json) => u.email === ADMIN.email).id;
+      expect((await call('PATCH', `/api/admin/users/${adminId}`, { role: 'ciudadano' }, { as: 'admin' })).status).toBe(409);
+      // Restablecer contraseña (sin correo saliente).
+      await expectCall(200, 'POST', `/api/admin/users/${users.get('otro').id}/password`, { password: 'nueva-clave-456' }, { as: 'admin' });
+      expect((await call('POST', '/api/auth/login', { email: 'otro@ejemplo.test', password: PASSWORD })).status).toBe(401);
+      await expectCall(200, 'POST', '/api/auth/login', { email: 'otro@ejemplo.test', password: 'nueva-clave-456' });
+      // Catálogo ampliable.
+      await expectCall(201, 'POST', '/api/admin/catalog', { category: 'salud', name: 'Suero oral', default_unit: 'sobres' }, { as: 'admin' });
+      const catalog = await expectCall(200, 'GET', '/api/catalog');
+      expect(catalog.products.some((p: Json) => p.name === 'Suero oral')).toBe(true);
+      expect(catalog.categories).toHaveLength(7);
+      // Moderación: nadie modera lo suyo; ocultar retira de lo público.
+      expect((await call('POST', '/api/admin/hide', { entity_type: 'need', id: N3, hidden: true }, { as: 'verif' })).status).toBe(403);
+      await expectCall(200, 'POST', '/api/admin/hide', { entity_type: 'donation', id: DB, hidden: true, reason: 'Duplicada' }, { as: 'verif' });
+      expect((await call('GET', `/api/donations/${DB}`)).status).toBe(404);
+      const summary = await expectCall(200, 'GET', '/api/admin/summary', undefined, { as: 'verif' });
+      expect(summary.hidden).toBeGreaterThanOrEqual(2);
+      const audit = await expectCall(200, 'GET', '/api/admin/audit', undefined, { as: 'admin' });
+      expect(audit.items.some((a: Json) => a.action === 'Contraseña restablecida')).toBe(true);
+    });
+
+    it('eliminar la cuenta anonimiza los datos personales (LOPDP)', async () => {
+      await register('temporal', 'Tomás Temporal', 'temporal@ejemplo.test');
+      const nt = (await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Necesidad temporal', contact_name: 'Tomás Temporal', contact_phone: '0955555555' }), { as: 'temporal' })).id;
+      expect((await call('POST', '/api/auth/delete', { password: 'mala' }, { as: 'temporal' })).status).toBe(400);
+      await expectCall(200, 'POST', '/api/auth/delete', { password: PASSWORD }, { as: 'temporal' });
+      expect((await call('POST', '/api/auth/login', { email: 'temporal@ejemplo.test', password: PASSWORD })).status).toBe(401);
+      const m = await expectCall(200, 'GET', `/api/needs/${nt}/manage`, undefined, { as: 'admin' });
+      expect(m.pub.contact_name).toBe('Cuenta eliminada');
+      expect(m.pub.contact_phone).toBe('');
+      expect(m.pub.status).toBe('cerrada');
+      const users2 = await expectCall(200, 'GET', '/api/admin/users?q=temporal', undefined, { as: 'admin' });
+      expect(users2.items).toHaveLength(0);
     });
   });
 }

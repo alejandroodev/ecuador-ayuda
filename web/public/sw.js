@@ -1,9 +1,13 @@
-// Service worker de Ecuador Ayuda: la página abre sin señal con los últimos datos guardados.
-// Nunca guarda respuestas con datos privados: las que llegan con sesión traen "X-Private: 1"
-// (pedidos y ofertas con contactos para los coordinadores), y entregas, usuarios y sesión no se guardan.
-const VERSION = 'al-v2';
+// Service worker de Ecuador Ayuda: la página abre sin señal con los últimos datos públicos guardados.
+// Nunca guarda respuestas con datos privados: las que llegan con sesión o enlace de gestión traen
+// "X-Private: 1", y gestión, entregas, mensajes, avisos, cuenta y archivos no se guardan nunca.
+const VERSION = 'ea-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/favicon.svg', '/icons/icon-192.png'];
-const PUBLIC_API = ['/api/config', '/api/alerts', '/api/points', '/api/stats', '/api/requests', '/api/offers'];
+// Solo lecturas públicas: listados, fichas, mapa, catálogo, estadísticas, centros, organizaciones y seguimiento.
+const PUBLIC_API = [
+  /^\/api\/(config|catalog|stats|map|points|organizations|needs|donations|track)(\/[^/]+)?$/,
+  /^\/api\/(needs|donations)\/[^/]+\/matches$/,
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -56,7 +60,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.pathname.startsWith('/api/')) {
-    const isPublic = PUBLIC_API.includes(url.pathname) && !url.searchParams.has('all');
+    // Con enlace de gestión la respuesta es privada: ni se guarda ni se sirve de la copia.
+    const isPublic = PUBLIC_API.some((re) => re.test(url.pathname)) && !req.headers.has('X-Manage-Token');
     if (isPublic) event.respondWith(networkFirst(req));
     return;
   }
@@ -67,7 +72,7 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = event.notification.data?.url || '/#/lluvia';
+  const target = event.notification.data?.url || '/#/avisos';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const client of list) {

@@ -1,51 +1,89 @@
-// Arranque: rutas, configuración, sesión, botón de ubicación, pie de página y modo sin conexión.
+// Arranque: rutas, configuración, sesión, campana de avisos, cuenta, pie de página y modo sin conexión.
 import { html, mount, $ } from './dom';
 import { icon } from './icons';
-import { api, type PublicConfig, type SessionUser } from './api';
-import { setConfig, setUser, state, subscribe } from './state';
+import { api, type Me, type PublicConfig } from './api';
+import { isStaff, setConfig, setSession, setUnread, state, subscribe } from './state';
+import { links } from './links';
 import { route, startRouter, type View } from './router';
-import { openLocationSheet } from './locationSheet';
 import { inicioView } from './views/inicio';
-import { lluviaView } from './views/lluvia';
-import { pedidosView, nuevoPedidoView } from './views/pedidos';
-import { donarView, nuevaDonacionView } from './views/donar';
-import { seguimientoView } from './views/seguimiento';
+import { necesidadesView, donacionesView } from './views/lista';
+import { necesidadView, donacionView } from './views/ficha';
 
-// El mapa (Leaflet) y el panel se cargan solo cuando se abren: la portada pesa menos en celulares.
+// Las pantallas menos visitadas (y el mapa, con Leaflet) se cargan al abrirlas: la portada pesa menos.
 const lazy =
-  (load: () => Promise<View>): View =>
+  <M>(load: () => Promise<M>, pick: (m: M) => View): View =>
   async (ctx) =>
-    (await load())(ctx);
+    pick(await load())(ctx);
+
+const publicar = () => import('./views/publicar');
+const organizaciones = () => import('./views/organizaciones');
+const entrega = () => import('./views/entrega');
+const centro = () => import('./views/centro');
+const mensajes = () => import('./views/mensajes');
+const cuenta = () => import('./views/cuenta');
 
 route('/', 'inicio', '', inicioView);
-route('/lluvia', 'lluvia', 'Lluvia', lluviaView);
-route('/pedidos', 'pedidos', 'Pedidos de ayuda', pedidosView);
-route('/pedidos/nuevo', 'pedidos', 'Pedir ayuda', nuevoPedidoView);
-route('/donar', 'donar', 'Donar', donarView);
-route('/donar/nuevo', 'donar', 'Ofrecer una donación', nuevaDonacionView);
-route('/mapa', 'mapa', 'Mapa', lazy(async () => (await import('./views/mapa')).mapaView));
-route('/seguimiento', 'seguimiento', 'Seguir una entrega', seguimientoView);
-route('/seguimiento/:code', 'seguimiento', 'Seguimiento', seguimientoView);
-route('/panel', 'panel', 'Panel', lazy(async () => (await import('./views/panel')).panelView));
+route('/mapa', 'mapa', 'Mapa', lazy(() => import('./views/mapa'), (m) => m.mapaView));
+route('/necesidades', 'necesidades', 'Necesidades', necesidadesView);
+route('/donaciones', 'donaciones', 'Donaciones', donacionesView);
+route('/necesidad/:id', 'necesidades', 'Necesidad', necesidadView);
+route('/donacion/:id', 'donaciones', 'Donación', donacionView);
+route('/publicar', 'publicar', 'Publicar', lazy(publicar, (m) => m.publicarView));
+route('/publicar/necesidad', 'publicar', 'Publicar una necesidad', lazy(publicar, (m) => m.publicarNecesidadView));
+route('/publicar/donacion', 'publicar', 'Publicar una donación', lazy(publicar, (m) => m.publicarDonacionView));
+route('/gestionar/:tipo/:id', 'mi', 'Gestionar', lazy(() => import('./views/gestionar'), (m) => m.gestionarView));
+route('/ofrecer/:id', 'necesidades', 'Quiero ayudar', lazy(() => import('./views/ofrecer'), (m) => m.ofrecerView));
+route('/pedir/:id', 'donaciones', 'Pedir una donación', lazy(() => import('./views/pedir'), (m) => m.pedirView));
+route('/entrega/nueva', 'mi', 'Programar entrega', lazy(entrega, (m) => m.nuevaEntregaView));
+route('/entrega/:id', 'mi', 'Entrega', lazy(entrega, (m) => m.entregaView));
+route('/seguimiento', 'seguimiento', 'Seguir una entrega', lazy(() => import('./views/seguimiento'), (m) => m.seguimientoView));
+route('/seguimiento/:code', 'seguimiento', 'Seguimiento', lazy(() => import('./views/seguimiento'), (m) => m.seguimientoView));
+route('/organizaciones', 'organizaciones', 'Organizaciones', lazy(organizaciones, (m) => m.organizacionesView));
+route('/organizaciones/nueva', 'organizaciones', 'Registrar organización', lazy(organizaciones, (m) => m.organizacionFormView));
+route('/organizacion/:id', 'organizaciones', 'Organización', lazy(organizaciones, (m) => m.organizacionView));
+route('/organizacion/:id/editar', 'organizaciones', 'Editar organización', lazy(organizaciones, (m) => m.organizacionFormView));
+route('/centro/nuevo', 'mapa', 'Agregar centro', lazy(centro, (m) => m.centroFormView));
+route('/centro/:id', 'mapa', 'Centro', lazy(centro, (m) => m.centroView));
+route('/centro/:id/editar', 'mapa', 'Editar centro', lazy(centro, (m) => m.centroFormView));
+route('/estadisticas', 'estadisticas', 'Estadísticas', lazy(() => import('./views/estadisticas'), (m) => m.estadisticasView));
+route('/voluntariado', 'voluntariado', 'Voluntariado', lazy(() => import('./views/voluntariado'), (m) => m.voluntariadoView));
+route('/mensajes', 'mensajes', 'Mensajes', lazy(mensajes, (m) => m.mensajesView));
+route('/mensajes/:id', 'mensajes', 'Mensajes', lazy(mensajes, (m) => m.hiloView));
+route('/avisos', 'avisos', 'Avisos', lazy(() => import('./views/avisos'), (m) => m.avisosView));
+route('/entrar', 'mi', 'Entrar', lazy(cuenta, (m) => m.entrarView));
+route('/mi', 'mi', 'Mi espacio', lazy(cuenta, (m) => m.miView));
+route('/coordinacion', 'coordinacion', 'Coordinación', lazy(() => import('./views/coordinacion'), (m) => m.coordinacionView));
+route('/privacidad', 'privacidad', 'Privacidad', lazy(() => import('./views/privacidad'), (m) => m.privacidadView));
 
-function renderLocButton() {
-  const btn = $('#loc-btn')!;
-  const name = state.location?.name;
-  mount(btn, html`${icon('pin')}<span>${name ?? 'Elegir ubicación'}</span>`);
-  btn.setAttribute('aria-label', name ? `Ubicación: ${name}. Cambiar` : 'Elegir ubicación');
+function renderAccount() {
+  const a = $<HTMLAnchorElement>('#account')!;
+  const u = state.user;
+  a.href = u ? '#/mi' : links().length ? '#/mi' : '#/entrar';
+  mount(a, html`${icon('user')}<span class="account-label">${u ? u.name.split(' ')[0] : links().length ? 'Mi espacio' : 'Entrar'}</span>`);
+  a.setAttribute('aria-label', u ? `Mi espacio (${u.name})` : links().length ? 'Mi espacio' : 'Entrar o crear cuenta');
+}
+
+function renderBell() {
+  const b = $<HTMLAnchorElement>('#bell')!;
+  const n = state.unread;
+  b.hidden = !state.user && !links().length;
+  mount(b, html`${icon('bell')}${n ? html`<span class="bell-badge num">${n > 99 ? '99+' : n}</span>` : ''}`);
+  b.setAttribute('aria-label', n ? `Avisos: ${n} sin leer` : 'Avisos');
 }
 
 function renderFooter() {
   const c = state.config;
   mount(
     $('#foot')!,
-    html`<p>El pronóstico es automático (Open-Meteo) y no reemplaza los avisos oficiales. Sigue siempre a
-        <a href="${c.officialAlertsUrl}" target="_blank" rel="noopener">${c.officialAlertsName}</a>.</p>
-      <div class="foot-links">
-        <a href="tel:${c.emergencyPhone}">Emergencias: <b>${c.emergencyPhone}</b></a>
+    html`<p class="foot-emergency">${icon('phone')}<span>¿Hay riesgo para la vida? Llama al <a href="tel:${c.emergencyPhone}"><b>${c.emergencyPhone}</b></a>. Esta página coordina ayuda comunitaria; no reemplaza a los servicios de emergencia.</span></p>
+      <nav class="foot-links" aria-label="Más secciones">
         <a href="#/seguimiento">Seguir una entrega</a>
-        <a href="#/panel">Acceso coordinadores</a>
-      </div>`,
+        <a href="#/voluntariado">Voluntariado</a>
+        <a href="#/organizaciones">Organizaciones</a>
+        <a href="#/estadisticas">Estadísticas</a>
+        <a href="#/privacidad">Privacidad</a>
+        ${isStaff() ? html`<a href="#/coordinacion">Coordinación</a>` : html`<a href="#/entrar?next=${encodeURIComponent('/coordinacion')}">Acceso del equipo</a>`}
+      </nav>`,
   );
 }
 
@@ -59,21 +97,44 @@ function watchConnection() {
   update();
 }
 
-renderLocButton();
+// Campana: se consulta cada minuto mientras la página está visible y hay algo que vigilar.
+async function pollUnread() {
+  if (document.visibilityState !== 'visible' || (!state.user && !links().length)) return;
+  try {
+    const r = await api.get<{ unread: number }>('/notifications/count');
+    setUnread(r.unread);
+  } catch {
+    /* sin señal: se reintenta luego */
+  }
+}
+
+renderAccount();
+renderBell();
 renderFooter();
 watchConnection();
-subscribe('location', renderLocButton);
+subscribe('user', () => {
+  renderAccount();
+  renderBell();
+  renderFooter();
+  void pollUnread();
+});
+subscribe('unread', renderBell);
 subscribe('config', renderFooter);
-$('#loc-btn')!.addEventListener('click', () => openLocationSheet());
+window.addEventListener('hashchange', () => {
+  renderAccount();
+  renderBell();
+});
+document.addEventListener('visibilitychange', () => void pollUnread());
+setInterval(() => void pollUnread(), 60_000);
 
 api
   .get<PublicConfig>('/config')
   .then(setConfig)
   .catch(() => setConfig(null));
 api
-  .get<{ user: SessionUser | null }>('/auth/me')
-  .then((r) => r.user && setUser(r.user))
-  .catch(() => undefined);
+  .get<Me>('/auth/me')
+  .then((me) => setSession(me))
+  .catch(() => setSession(null));
 
 startRouter();
 

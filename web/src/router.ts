@@ -64,8 +64,30 @@ export async function render() {
   root.className = 'view';
   main.replaceChildren(root);
   window.scrollTo(0, 0);
+  // Al cambiar de pantalla, el lector de pantalla empieza por el contenido nuevo (no en la primera carga).
+  if (id > 1) main.focus({ preventScroll: true });
 
-  const result = await found.route.view({ root, params: found.params, query: new URLSearchParams(qs ?? '') });
+  let result: void | Cleanup;
+  try {
+    result = await found.route.view({ root, params: found.params, query: new URLSearchParams(qs ?? '') });
+  } catch (err) {
+    if (id !== renderId) return;
+    // Tras publicar una versión nueva, los trozos viejos de la página ya no existen: se recarga una vez.
+    const stale = /dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String((err as Error)?.message));
+    if (stale && !sessionStorage.getItem('ea-reloaded')) {
+      sessionStorage.setItem('ea-reloaded', '1');
+      location.reload();
+      return;
+    }
+    console.error(err);
+    root.innerHTML = `<div class="err-box" role="alert"><b>No se pudo abrir esta pantalla</b>
+      <p>${navigator.onLine ? 'Ocurrió un error inesperado.' : 'Parece que no hay señal.'} Inténtalo de nuevo.</p>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" data-reload>Volver a cargar</button>
+      <a class="btn btn-secondary btn-sm" href="#/">Ir al inicio</a></div></div>`;
+    root.querySelector('[data-reload]')?.addEventListener('click', () => location.reload());
+    return;
+  }
+  sessionStorage.removeItem('ea-reloaded');
   if (id !== renderId) {
     if (typeof result === 'function') result();
     return;

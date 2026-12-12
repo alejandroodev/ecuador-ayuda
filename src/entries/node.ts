@@ -9,6 +9,7 @@ import { createSqliteDb } from '../server/db/sqlite.js';
 import { createPostgresDb } from '../server/db/postgres.js';
 import { runMigrations } from '../server/db/migrate.js';
 import { loadMigrationFiles } from '../server/db/migrate-node.js';
+import { diskStore } from '../server/files/disk.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -34,7 +35,10 @@ const db = process.env.DATABASE_URL
 const applied = await runMigrations(db, loadMigrationFiles(db.dialect));
 if (applied.length) console.log(`Migraciones aplicadas: ${applied.join(', ')}`);
 
-const app = createApp(() => ({ db, config }));
+// Fotos y evidencias en una carpeta del servidor (inclúyela en tus respaldos).
+const files = diskStore(process.env.UPLOADS_DIR ?? 'data/uploads');
+
+const app = createApp(() => ({ db, config, files }));
 
 const distDir = process.env.STATIC_DIR ?? './dist';
 if (existsSync(distDir)) {

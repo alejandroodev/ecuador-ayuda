@@ -2,7 +2,7 @@
   "name": "ecuador-ayuda",
   "version": "1.0.0",
   "private": true,
-  "description": "Coordinación de donaciones, avisos de ayuda y alertas de lluvia. Despliega en Cloudflare (D1), Vercel + Supabase o en una máquina propia.",
+  "description": "Coordinación de ayuda humanitaria en Ecuador: necesidades, donaciones, coincidencias, entregas con seguimiento, organizaciones y voluntariado. Despliega en Cloudflare (D1 + R2), Vercel + Supabase o en una máquina propia.",
   "type": "module",
   "engines": {
     "node": ">=22.13"

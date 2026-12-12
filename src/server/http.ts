@@ -1,11 +1,13 @@
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { AppContext } from './env.js';
-import type { SqlParam } from './db/types.js';
+import type { Db, SqlParam, Statement } from './db/types.js';
 
 z.config(z.locales.es());
 
-export const fail = (status: 400 | 401 | 403 | 404 | 409 | 415 | 429 | 500 | 503, message: string): never => {
+export type FailStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 500 | 503;
+
+export const fail = (status: FailStatus, message: string): never => {
   throw new HTTPException(status, { message });
 };
 
@@ -62,14 +64,17 @@ export function clientIp(c: AppContext): string {
   );
 }
 
-export const toFlag = (v: boolean | undefined): number | undefined => (v === undefined ? undefined : v ? 1 : 0);
+export const flag = (v: unknown) => Number(v) === 1;
 
 /** INSERT a partir de un objeto (las claves son columnas de confianza, nunca del usuario). */
-export function insertStmt(table: string, row: Record<string, SqlParam | undefined>) {
+export function insertStmt(table: string, row: Record<string, SqlParam | boolean | undefined>): Statement {
   const cols = Object.keys(row).filter((k) => row[k] !== undefined);
   return {
     sql: `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-    params: cols.map((k) => row[k] as SqlParam),
+    params: cols.map((k) => {
+      const v = row[k];
+      return typeof v === 'boolean' ? (v ? 1 : 0) : (v as SqlParam);
+    }),
   };
 }
 
@@ -79,7 +84,8 @@ export function updateStmt(
   id: string,
   data: Record<string, unknown>,
   allowed: readonly string[],
-): { sql: string; params: SqlParam[] } | null {
+  now = nowIso(),
+): Statement | null {
   const cols = allowed.filter((k) => data[k] !== undefined);
   if (!cols.length) return null;
   const params = cols.map((k) => {
@@ -89,24 +95,78 @@ export function updateStmt(
   });
   return {
     sql: `UPDATE ${table} SET ${cols.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`,
-    params: [...params, nowIso(), id],
+    params: [...params, now, id],
   };
 }
 
-export function parseLimit(value: string | undefined, def = 100, max = 300): number {
+export function parseLimit(value: string | undefined, def = 50, max = 200): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return def;
   return Math.min(Math.floor(n), max);
 }
+
+export function parseOffset(value: string | undefined): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/** "?, ?, ?" para una lista IN (...). */
+export const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
+
+// ---------- Restricciones de la base de datos ----------
+const CHECK_MESSAGES: Record<string, string> = {
+  need_items_qty: 'La cantidad supera lo que falta cubrir en la necesidad (o queda por debajo de lo ya comprometido). Recarga para ver las cantidades actuales.',
+  donation_items_qty: 'La cantidad supera lo disponible en la donación (o queda por debajo de lo ya comprometido). Recarga para ver las cantidades actuales.',
+  commitments_qty: 'La cantidad supera lo comprometido.',
+  delivery_lines_qty: 'La cantidad supera la planificada para esta entrega.',
+};
+
+export function constraintError(err: unknown): { kind: 'unique' | 'check'; text: string } | null {
+  const e = err as { message?: unknown; code?: unknown; cause?: { message?: unknown } } | null;
+  const text = `${String(e?.message ?? '')} ${String(e?.cause?.message ?? '')}`;
+  if (e?.code === '23514' || /CHECK constraint failed|violates check constraint/i.test(text)) return { kind: 'check', text };
+  if (e?.code === '23505' || /UNIQUE constraint failed|duplicate key value/i.test(text)) return { kind: 'unique', text };
+  return null;
+}
+
+/**
+ * Ejecuta las sentencias de forma atómica. Si una cantidad rompe una restricción, o si otra persona
+ * cambió lo mismo al mismo tiempo (clave repetida en state_transitions), no se aplica nada y se responde 409.
+ */
+export async function runAtomic(db: Db, statements: Statement[]): Promise<void> {
+  try {
+    await db.batch(statements);
+  } catch (err) {
+    const k = constraintError(err);
+    if (k?.kind === 'check') {
+      const name = Object.keys(CHECK_MESSAGES).find((n) => k.text.includes(n));
+      fail(409, name ? CHECK_MESSAGES[name] : 'La cantidad no es válida.');
+    }
+    if (k?.kind === 'unique' && k.text.includes('state_transitions')) {
+      fail(409, 'Alguien acaba de actualizar esto. Recarga la página para ver el estado actual.');
+    }
+    throw err;
+  }
+}
+
+/** Una marca de tiempo siempre posterior a la anterior (las versiones nunca se repiten, ni en el mismo milisegundo). */
+export function laterThan(prev: unknown, now = nowIso()): string {
+  if (typeof prev === 'string' && prev >= now) return new Date(Date.parse(prev) + 1).toISOString();
+  return now;
+}
+
+/** Clave de cambio de estado: dos cambios hechos sobre la misma versión no pueden aplicarse ambos. */
+export const transition = (key: string, now = nowIso()): Statement => ({
+  sql: 'INSERT INTO state_transitions (key, created_at) VALUES (?, ?)',
+  params: [key, now],
+});
 
 /** Límite de peticiones guardado en la base de datos (funciona también sin servidor fijo). */
 export async function rateLimit(c: AppContext, bucket: string, max: number, windowSec: number): Promise<void> {
   const db = c.get('db');
   const key = `${bucket}:${clientIp(c)}`;
   const now = new Date();
-  const row = await db.get<{ count: number; reset_at: string }>('SELECT count, reset_at FROM rate_limits WHERE key = ?', [
-    key,
-  ]);
+  const row = await db.get<{ count: number; reset_at: string }>('SELECT count, reset_at FROM rate_limits WHERE key = ?', [key]);
   if (!row || row.reset_at <= now.toISOString()) {
     const resetAt = new Date(now.getTime() + windowSec * 1000).toISOString();
     await db.run(
@@ -133,7 +193,7 @@ export async function verifyTurnstile(c: AppContext, token: string | undefined):
   if (!data.success) fail(400, 'No se pudo verificar que eres una persona. Recarga la página e inténtalo otra vez.');
 }
 
-// Esquemas reutilizables
+// ---------- Esquemas reutilizables ----------
 export const phoneSchema = z
   .string()
   .trim()
@@ -142,3 +202,5 @@ export const latSchema = z.number().min(-90).max(90);
 export const lngSchema = z.number().min(-180).max(180);
 export const isoDateSchema = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Fecha inválida');
 export const optionalText = (max: number) => z.string().trim().max(max).optional();
+export const qtySchema = z.number().int('Usa números enteros').min(1, 'Mínimo 1').max(1_000_000);
+export const idSchema = z.string().min(8).max(64);

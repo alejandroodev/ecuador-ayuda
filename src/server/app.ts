@@ -6,39 +6,53 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/types.js';
 import type { AppEnv } from './env.js';
+import type { FileStore } from './files/store.js';
 import { loadSessionUser } from './auth.js';
-import { authRoutes } from './routes/auth.js';
-import { requestRoutes } from './routes/requests.js';
-import { offerRoutes } from './routes/offers.js';
-import { pointRoutes } from './routes/points.js';
-import { alertRoutes } from './routes/alerts.js';
-import { deliveryRoutes, trackRoutes } from './routes/deliveries.js';
-import { userRoutes } from './routes/users.js';
+import { readTokens } from './access.js';
 import { nowIso } from './http.js';
+import { authRoutes } from './routes/auth.js';
+import { needRoutes, donationRoutes } from './routes/publications.js';
+import { commitmentRoutes } from './routes/commitments.js';
+import { deliveryRoutes, trackRoutes } from './routes/deliveries.js';
+import { fileRoutes, MAX_FILE_BYTES } from './routes/files.js';
+import { reportRoutes, verificationRoutes } from './routes/moderation.js';
+import { orgRoutes } from './routes/organizations.js';
+import { pointRoutes, volunteerRoutes } from './routes/community.js';
+import { conversationRoutes, notificationRoutes } from './routes/messages.js';
+import { adminRoutes, catalogRoutes, mapRoutes, myRoutes, statsRoutes } from './routes/platform.js';
 
 export interface AppDeps {
   db: Db;
   config: AppConfig;
+  /** Almacén de fotos (R2, Supabase Storage o disco). Sin él, las fotos quedan desactivadas. */
+  files?: FileStore | null;
 }
 
-/** Cada plataforma indica cómo obtener la base de datos y la configuración para una petición. */
+/** Cada plataforma indica cómo obtener la base de datos, la configuración y el almacén para una petición. */
 export type DepsResolver = (c: Context) => AppDeps | Promise<AppDeps>;
+
+const tooLarge = (c: Context) => c.json({ error: 'La petición es demasiado grande.' }, 413);
 
 export function createApp(resolve: DepsResolver) {
   const app = new Hono<AppEnv>();
 
-  app.use('/api/*', secureHeaders());
+  app.use('/api/*', secureHeaders({ crossOriginResourcePolicy: 'same-origin' }));
   app.use('/api/*', csrf());
-  app.use('/api/*', bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: 'La petición es demasiado grande.' }, 413) }));
+  // Las fotos llegan como cuerpo binario; todo lo demás es JSON pequeño.
   app.use('/api/*', async (c, next) => {
-    const { db, config } = await resolve(c);
+    const isUpload = c.req.method === 'POST' && new URL(c.req.url).pathname === '/api/files';
+    return bodyLimit({ maxSize: isUpload ? MAX_FILE_BYTES + 1024 : 64 * 1024, onError: tooLarge })(c, next);
+  });
+  app.use('/api/*', async (c, next) => {
+    const { db, config, files } = await resolve(c);
     c.set('db', db);
     c.set('config', config);
+    c.set('files', files ?? null);
     c.set('user', await loadSessionUser(c));
     await next();
-    c.header('Cache-Control', 'no-store');
-    // Con sesión, las respuestas pueden traer contactos: el service worker nunca las guarda.
-    if (c.get('user')) c.header('X-Private', '1');
+    if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
+    // Con sesión o enlaces de gestión, la respuesta puede traer datos privados: el service worker no la guarda.
+    if (c.get('user') || readTokens(c).length) c.header('X-Private', '1');
   });
 
   const api = new Hono<AppEnv>();
@@ -53,33 +67,27 @@ export function createApp(resolve: DepsResolver) {
     }
   });
 
-  api.get('/config', (c) => c.json(c.get('config').public));
-
-  api.get('/stats', async (c) => {
-    const db = c.get('db');
-    const count = async (sql: string, params: string[] = []) =>
-      Number((await db.get<{ n: number }>(`SELECT CAST(COUNT(*) AS INTEGER) AS n FROM ${sql}`, params))?.n ?? 0);
-    const now = nowIso();
-    const [openRequests, inProgress, attended, offers, delivered, points, alerts] = await Promise.all([
-      count("help_requests WHERE hidden = 0 AND status = 'abierto'"),
-      count("help_requests WHERE hidden = 0 AND status = 'en_proceso'"),
-      count("help_requests WHERE hidden = 0 AND status = 'atendido'"),
-      count("donation_offers WHERE hidden = 0 AND status = 'disponible'"),
-      count("deliveries WHERE status = 'entregado'"),
-      count('collection_points WHERE active = 1'),
-      count('alerts WHERE active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (expires_at IS NULL OR expires_at > ?)', [now, now]),
-    ]);
-    return c.json({ openRequests, inProgress, attended, offers, delivered, points, alerts });
-  });
+  api.get('/config', (c) => c.json({ ...c.get('config').public, photos: Boolean(c.get('files')) }));
 
   api.route('/auth', authRoutes);
-  api.route('/requests', requestRoutes);
-  api.route('/offers', offerRoutes);
-  api.route('/points', pointRoutes);
-  api.route('/alerts', alertRoutes);
+  api.route('/catalog', catalogRoutes);
+  api.route('/needs', needRoutes);
+  api.route('/donations', donationRoutes);
+  api.route('/commitments', commitmentRoutes);
   api.route('/deliveries', deliveryRoutes);
   api.route('/track', trackRoutes);
-  api.route('/users', userRoutes);
+  api.route('/files', fileRoutes);
+  api.route('/verifications', verificationRoutes);
+  api.route('/reports', reportRoutes);
+  api.route('/organizations', orgRoutes);
+  api.route('/volunteers', volunteerRoutes);
+  api.route('/points', pointRoutes);
+  api.route('/conversations', conversationRoutes);
+  api.route('/notifications', notificationRoutes);
+  api.route('/stats', statsRoutes);
+  api.route('/map', mapRoutes);
+  api.route('/my', myRoutes);
+  api.route('/admin', adminRoutes);
 
   api.notFound((c) => c.json({ error: 'Ruta no encontrada.' }, 404));
 

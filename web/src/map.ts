@@ -2,14 +2,14 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { state } from './state';
-import { icon, POINT_COLOR, POINT_ICON } from './icons';
+import { icon, POINT_ICON } from './icons';
 
 export { L };
 
-/** Centro inicial: ubicación del visitante, la configurada o Ecuador. */
+/** Centro inicial: ubicación del visitante, la configurada o Ecuador entero. */
 export function initialView(): { center: [number, number]; zoom: number } {
   const loc = state.location;
-  if (loc) return { center: [loc.lat, loc.lng], zoom: 13 };
+  if (loc) return { center: [loc.lat, loc.lng], zoom: 11 };
   const c = state.config;
   if (c.defaultLat !== null && c.defaultLng !== null) return { center: [c.defaultLat, c.defaultLng], zoom: c.defaultZoom };
   return { center: [-1.6, -78.6], zoom: 6 };
@@ -32,13 +32,50 @@ export function meMarker(lat: number, lng: number) {
   });
 }
 
-export function pointMarker(type: string, lat: number, lng: number, title: string) {
-  const color = POINT_COLOR[type] ?? '#2563EB';
+/** Necesidad: círculo con el color de su urgencia (o verde si ya está cubierta). */
+export function needMarker(lat: number, lng: number, urgency: string, covered: boolean, approx: boolean, title: string) {
+  const cls = covered ? 'mk-covered' : `mk-urg-${urgency}`;
   return L.marker([lat, lng], {
     title,
     icon: L.divIcon({
       className: '',
-      html: `<div class="pin" style="background:${color}">${icon(POINT_ICON[type] ?? 'pin').__html}</div>`,
+      html: `<div class="mk mk-need ${cls}${approx ? ' mk-approx' : ''}">${covered ? icon('check').__html : ''}</div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+      popupAnchor: [0, -10],
+    }),
+  });
+}
+
+/** Donación disponible: cuadrado azul con un corazón. */
+export function donationMarker(lat: number, lng: number, approx: boolean, title: string) {
+  return L.marker([lat, lng], {
+    title,
+    icon: L.divIcon({
+      className: '',
+      html: `<div class="mk mk-donation${approx ? ' mk-approx' : ''}">${icon('heart').__html}</div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+      popupAnchor: [0, -12],
+    }),
+  });
+}
+
+/** Entrega en camino (zona aproximada del destino). */
+export function transitMarker(lat: number, lng: number) {
+  return L.marker([lat, lng], {
+    title: 'Entrega en camino',
+    icon: L.divIcon({ className: '', html: `<div class="mk mk-transit">${icon('truck').__html}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
+  });
+}
+
+/** Centro de acopio, albergue, reparto o salud: pin con su ícono. */
+export function pointMarker(type: string, lat: number, lng: number, title: string) {
+  return L.marker([lat, lng], {
+    title,
+    icon: L.divIcon({
+      className: '',
+      html: `<div class="pin">${icon(POINT_ICON[type] ?? 'pin').__html}</div>`,
       iconSize: [30, 30],
       iconAnchor: [15, 30],
       popupAnchor: [0, -28],
@@ -46,25 +83,50 @@ export function pointMarker(type: string, lat: number, lng: number, title: strin
   });
 }
 
-export function requestMarker(lat: number, lng: number, color: string, title: string) {
+export function clusterMarker(lat: number, lng: number, count: number, kind: string) {
+  const size = count < 10 ? 30 : count < 100 ? 36 : 42;
   return L.marker([lat, lng], {
-    title,
+    title: `${count} en esta zona. Acerca el mapa para verlas.`,
     icon: L.divIcon({
       className: '',
-      html: `<div class="pin-req" style="background:${color}"></div>`,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
-      popupAnchor: [0, -8],
+      html: `<div class="mk-cluster mk-cluster-${kind}" style="width:${size}px;height:${size}px">${count}</div>`,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
     }),
   });
 }
 
+/** Agrupa puntos cercanos según el zoom (rejilla simple, sin dependencias). */
+export function gridCluster<T extends { lat: number; lng: number }>(items: T[], zoom: number): { lat: number; lng: number; items: T[] }[] {
+  if (zoom >= 13) return items.map((it) => ({ lat: it.lat, lng: it.lng, items: [it] }));
+  const cell = 80 / 2 ** zoom;
+  const groups = new Map<string, T[]>();
+  for (const it of items) {
+    const key = `${Math.floor(it.lat / cell)}:${Math.floor(it.lng / cell)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(it);
+  }
+  return [...groups.values()].map((g) => ({
+    lat: g.reduce((s, x) => s + x.lat, 0) / g.length,
+    lng: g.reduce((s, x) => s + x.lng, 0) / g.length,
+    items: g,
+  }));
+}
+
 /**
  * Selector de ubicación: toca el mapa para marcar el punto.
- * Devuelve funciones para leer y fijar el valor.
+ * Devuelve funciones para fijar el valor y cerrar el mapa.
  */
-export function locationPicker(el: HTMLElement, initial: { lat: number; lng: number } | null, onChange: (p: { lat: number; lng: number }) => void) {
-  const map = createMap(el, initial ? { center: [initial.lat, initial.lng], zoom: 15 } : {});
+export function locationPicker(
+  el: HTMLElement,
+  initial: { lat: number; lng: number } | null,
+  onChange: (p: { lat: number; lng: number }) => void,
+  center: { lat: number; lng: number; zoom: number } | null = null,
+) {
+  const map = createMap(
+    el,
+    initial ? { center: [initial.lat, initial.lng], zoom: 15 } : center ? { center: [center.lat, center.lng], zoom: center.zoom } : {},
+  );
   let marker: L.Marker | null = null;
   const set = (lat: number, lng: number, pan = false) => {
     if (marker) marker.setLatLng([lat, lng]);
@@ -85,7 +147,7 @@ export function locationPicker(el: HTMLElement, initial: { lat: number; lng: num
 // Ícono por defecto de Leaflet sin depender de imágenes externas.
 L.Marker.prototype.options.icon = L.divIcon({
   className: '',
-  html: '<div class="pin" style="background:#2563EB"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="#fff" stroke="none"/></svg></div>',
+  html: '<div class="pin pin-pick"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="#fff" stroke="none"/></svg></div>',
   iconSize: [30, 30],
   iconAnchor: [15, 30],
 });

@@ -1,4 +1,5 @@
 // Cliente de la API (/api). Los errores llegan como { error: "mensaje en español" }.
+import { tokenHeader } from './links';
 
 export class ApiError extends Error {
   constructor(
@@ -9,14 +10,24 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// Las listas públicas van sin enlaces de gestión: así el service worker puede guardarlas para usarlas sin señal.
+const PUBLIC_GET = /^\/(?:(?:needs|donations)(?:\?|$)|map|stats|catalog|points|organizations|config|track)/;
+
+async function request<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (raw) headers['content-type'] = raw.type || 'application/octet-stream';
+  else if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET' || !PUBLIC_GET.test(path)) {
+    const t = tokenHeader();
+    if (t) headers['x-manage-token'] = t;
+  }
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers,
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
     throw new ApiError('Sin señal. Revisa tu conexión e inténtalo de nuevo.', 0);
@@ -37,17 +48,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body: unknown) => request<T>('POST', path, body),
+  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
+  upload: <T>(path: string, blob: Blob) => request<T>('POST', path, undefined, blob),
 };
+
+/** Foto privada (evidencia de entrega): se pide con los enlaces de gestión y se muestra como blob. */
+export async function privateImageUrl(id: string): Promise<string> {
+  const headers: Record<string, string> = {};
+  const t = tokenHeader();
+  if (t) headers['x-manage-token'] = t;
+  const res = await fetch(`/api/files/${id}`, { credentials: 'same-origin', headers });
+  if (!res.ok) throw new ApiError('No se pudo cargar la foto.', res.status);
+  return URL.createObjectURL(await res.blob());
+}
 
 // ---------- Tipos de la API ----------
 export interface PublicConfig {
   appName: string;
-  regionName: string;
-  officialAlertsName: string;
-  officialAlertsUrl: string;
   emergencyPhone: string;
   turnstileSiteKey: string;
   tileUrl: string;
@@ -55,53 +75,333 @@ export interface PublicConfig {
   defaultLat: number | null;
   defaultLng: number | null;
   defaultZoom: number;
+  photos: boolean;
 }
+
+export type Role = 'ciudadano' | 'verificador' | 'admin';
 
 export interface SessionUser {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'coordinador';
+  role: Role;
+  phone?: string;
+  community_name?: string;
+  verification_status?: string;
+  created_at?: string;
 }
 
-export interface HelpRequest {
+export interface MyOrg {
   id: string;
+  name: string;
+  verification_status: string;
+  role: 'admin' | 'miembro';
+}
+
+export interface Me {
+  user: SessionUser | null;
+  orgs?: MyOrg[];
+  volunteer?: boolean;
+}
+
+export interface Publisher {
+  kind: 'organization' | 'community' | 'person';
+  name: string | null;
+  id: string | null;
+  verified: boolean;
+}
+
+export interface PubItem {
+  id: string;
+  product_id: string | null;
   category: string;
+  label: string;
+  unit: string;
+  qty_committed: number;
+  // necesidad
+  qty_requested?: number;
+  qty_received?: number;
+  qty_pending?: number;
+  // donación
+  qty_available?: number;
+  qty_delivered?: number;
+  qty_free?: number;
+  expires_at?: string | null;
+}
+
+export interface Pub {
+  id: string;
+  kind: 'need' | 'donation';
   title: string;
   description: string;
-  quantity: string;
-  people_count: number | null;
-  urgency: string;
-  zone: string;
+  province_code: string;
+  canton_code: string;
+  locality: string;
   lat: number | null;
   lng: number | null;
   status: string;
-  verified: boolean;
+  verification_status: string;
+  publisher: Publisher;
+  stale: boolean;
+  confirmed_at: string;
   created_at: string;
   updated_at: string;
-  contact_name?: string;
-  contact_phone?: string;
-  hidden?: boolean;
+  items: PubItem[];
+  photos: string[];
+  distance_km?: number | null;
+  // necesidad
+  beneficiary_type?: string;
+  people_count?: number | null;
+  urgency?: string;
+  needed_by?: string | null;
+  // donación
+  delivery_mode?: string;
+  point_id?: string | null;
+  point_name?: string | null;
+  available_from?: string | null;
+  available_until?: string | null;
 }
 
-export interface Offer {
+export interface Viewer {
+  owner: boolean;
+  staff: boolean;
+  can_coordinate: boolean;
+}
+
+export interface PubDetail extends Pub {
+  activity: { proposed: number; accepted: number; deliveries: number; received: number };
+  viewer: Viewer;
+}
+
+export interface PrivatePub extends Pub {
+  address: string;
+  contact_name: string;
+  contact_phone: string;
+  share_contact: boolean;
+  hidden: boolean;
+  org_id: string | null;
+  owned_by_account: boolean;
+}
+
+export interface Commitment {
   id: string;
-  category: string;
-  title: string;
-  description: string;
-  quantity: string;
-  zone: string;
-  lat: number | null;
-  lng: number | null;
-  available_until: string | null;
-  request_id: string | null;
+  need_id: string;
+  need_item_id: string;
+  donation_id: string;
+  donation_item_id: string;
+  qty: number;
+  qty_delivered: number;
   status: string;
-  verified: boolean;
+  proposed_by: 'donante' | 'beneficiario' | 'coordinacion';
+  message: string;
+  reason: string;
+  created_at: string;
+  need_item_label: string;
+  donation_item_label: string;
+  unit: string;
+  other_title: string;
+  other_province: string;
+  other_canton: string;
+  other_verification: string;
+  other_status: string;
+}
+
+export interface DeliveryRow {
+  id: string;
+  code: string;
+  status: string;
+  planned_at: string | null;
+  received_at: string | null;
+  transport_mode: string;
+  needs_volunteer: number | boolean;
+  need_id?: string;
+  donation_id?: string;
+  other_title?: string;
+  need_title?: string;
+  donation_title?: string;
   created_at: string;
   updated_at: string;
-  donor_name?: string;
-  donor_phone?: string;
-  hidden?: boolean;
+}
+
+export interface Movement {
+  kind: string;
+  qty: number;
+  actor: string;
+  note: string;
+  created_at: string;
+  delivery_id: string | null;
+  item_label: string;
+  unit: string;
+}
+
+export interface Manage {
+  pub: PrivatePub;
+  commitments: Commitment[];
+  deliveries: DeliveryRow[];
+  verifications: { status: string; reason: string; created_at: string }[];
+  movements: Movement[];
+  conversations: { id: string; need_id: string | null; donation_id: string | null; user_id: string | null; last_message_at: string; other_title: string | null }[];
+  viewer: Viewer;
+}
+
+/** Una línea de coincidencia, vista desde la publicación propia ("my") hacia la otra. */
+export interface MatchLine {
+  my_item_id: string;
+  my_label: string;
+  other_item_id: string;
+  other_label: string;
+  unit: string;
+  other_unit: string;
+  same_product: boolean;
+  same_unit: boolean;
+  qty_suggested: number;
+}
+
+export interface Match {
+  pub: {
+    id: string;
+    kind: 'need' | 'donation';
+    title: string;
+    province_code: string;
+    canton_code: string;
+    locality: string;
+    verification_status: string;
+    urgency: string | null;
+    delivery_mode: string | null;
+    distance_km: number | null;
+  };
+  score: number;
+  lines: MatchLine[];
+}
+
+export interface DeliveryLine {
+  id: string;
+  commitment_id: string;
+  label: string;
+  unit: string;
+  category: string;
+  qty_planned: number;
+  qty_dispatched: number;
+  qty_received: number;
+}
+
+export interface Contact {
+  name: string;
+  phone: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface DeliveryDetail {
+  id: string;
+  code: string;
+  status: string;
+  transport_mode: string;
+  needs_volunteer: boolean;
+  transporter_user_id: string | null;
+  transporter_name: string;
+  transporter_phone: string;
+  pickup_place: string;
+  dropoff_place: string;
+  pickup_point: { id: string; name: string; address: string; lat: number; lng: number } | null;
+  dropoff_point: { id: string; name: string; address: string; lat: number; lng: number } | null;
+  planned_at: string | null;
+  dispatched_at: string | null;
+  received_at: string | null;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+  need: { id: string; title: string; province_code: string; canton_code: string; locality: string; contact: Contact | null };
+  donation: { id: string; title: string; province_code: string; canton_code: string; locality: string; contact: Contact | null };
+  lines: DeliveryLine[];
+  events: { status: string; note: string; actor: string; created_at: string }[];
+  photos: string[];
+  viewer: { need_side: boolean; donation_side: boolean; transporter: boolean; staff: boolean; can_update: boolean; can_receive: boolean };
+}
+
+export interface Tracking {
+  code: string;
+  status: string;
+  planned_at: string | null;
+  dispatched_at: string | null;
+  received_at: string | null;
+  created_at: string;
+  updated_at: string;
+  transport_mode: string;
+  from: string;
+  to: string;
+  lines: { label: string; unit: string; qty_planned: number; qty_received: number }[];
+  events: { status: string; created_at: string }[];
+}
+
+export interface DeliveryListRow {
+  id: string;
+  code: string;
+  status: string;
+  planned_at: string | null;
+  received_at: string | null;
+  transport_mode: string;
+  needs_volunteer: number | boolean;
+  transporter_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  need_title: string;
+  need_province: string;
+  need_canton: string;
+  donation_title: string;
+  donation_province: string;
+  donation_canton: string;
+}
+
+export interface VolunteerTask {
+  id: string;
+  code: string;
+  status: string;
+  planned_at: string | null;
+  from: string;
+  to: string;
+  need_province: string;
+  lines: { label: string; unit: string; qty: number }[];
+}
+
+export interface VolunteerProfile {
+  user_id: string;
+  province_code: string;
+  canton_code: string;
+  availability: string;
+  skills: string;
+  has_vehicle: boolean;
+  vehicle_type: string;
+  capacity_kg: number | null;
+  active: boolean;
+}
+
+export interface Product {
+  id: string;
+  category: string;
+  name: string;
+  default_unit: string;
+}
+
+export interface Catalog {
+  categories: { id: string; label: string }[];
+  units: { id: string; label: string }[];
+  products: Product[];
+}
+
+export interface Stats {
+  province: string | null;
+  needs: { open: number; critical: number; covered: number; total: number };
+  donations: { available: number; total: number };
+  deliveries: { completed: number; active: number };
+  organizations: { verified: number };
+  points: number;
+  volunteers: number;
+  by_unit: { unit: string; pending: number; offered: number; committed: number; received: number }[];
+  by_province: { province_code: string; open: number; critical: number; covered: number; total: number; donations: number; deliveries: number }[];
+  by_category: { category: string; needs_open: number; donations_available: number; deliveries_received: number }[];
+  updated_at: string;
 }
 
 export interface Point {
@@ -109,91 +409,123 @@ export interface Point {
   name: string;
   type: string;
   address: string;
-  zone: string;
+  province_code: string;
+  canton_code: string;
   lat: number;
   lng: number;
   schedule: string;
+  responsible: string;
   contact: string;
+  accepts: string[];
   needs: string;
-  active: boolean;
-}
-
-export interface AlertItem {
-  id: string;
-  kind: 'lluvia' | 'ayuda';
-  level: string;
-  title: string;
-  message: string;
-  zone: string;
-  lat: number | null;
-  lng: number | null;
-  radius_km: number | null;
-  starts_at: string | null;
-  expires_at: string | null;
-  active: boolean;
-  created_at: string;
-}
-
-export interface DeliveryEvent {
   status: string;
-  note: string;
-  created_at: string;
-}
-
-export interface Delivery {
-  id: string;
-  code: string;
-  request_id: string | null;
-  offer_id: string | null;
-  point_id: string | null;
-  description: string;
-  responsible: string;
-  notes: string;
-  status: string;
-  created_at: string;
+  org_id: string | null;
+  org_name: string | null;
   updated_at: string;
-  request_title?: string | null;
-  request_zone?: string | null;
-  request_contact_name?: string | null;
-  request_contact_phone?: string | null;
-  offer_title?: string | null;
-  offer_donor_name?: string | null;
-  offer_donor_phone?: string | null;
-  point_name?: string | null;
-  events?: DeliveryEvent[];
 }
 
-export interface Tracking {
-  code: string;
-  status: string;
-  description: string;
-  responsible: string;
-  created_at: string;
-  updated_at: string;
-  request_category: string | null;
-  request_zone: string | null;
-  request_title: string | null;
-  offer_title: string | null;
-  point_name: string | null;
-  point_address: string | null;
-  events: DeliveryEvent[];
-}
-
-export interface Stats {
-  openRequests: number;
-  inProgress: number;
-  attended: number;
-  offers: number;
-  delivered: number;
-  points: number;
-  alerts: number;
-}
-
-export interface UserItem {
+export interface Org {
   id: string;
   name: string;
+  kind: string;
+  province_code: string;
+  canton_code: string;
+  description: string;
+  phone: string;
   email: string;
-  role: 'admin' | 'coordinador';
-  active: boolean;
+  website: string;
+  verification_status: string;
   created_at: string;
+  open_needs?: number;
+  open_donations?: number;
+}
+
+export interface OrgDetail extends Org {
+  ruc?: string;
+  stats: {
+    needs: number;
+    needs_covered: number;
+    donations: number;
+    deliveries_completed: number;
+    units_received: number;
+    units_delivered: number;
+    by_category: { category: string; unit: string; qty: number }[];
+  };
+  points: Point[];
+  viewer: { role: 'admin' | 'miembro' | null; staff: boolean };
+}
+
+export interface MapNeed {
+  id: string;
+  title: string;
+  lat: number;
+  lng: number;
+  approx: boolean;
+  province_code: string;
+  canton_code: string;
+  locality: string;
+  urgency: string;
+  status: string;
+  verified: boolean;
+  category: string | null;
+  items: number;
+}
+
+export interface MapDonation {
+  id: string;
+  title: string;
+  lat: number;
+  lng: number;
+  approx: boolean;
+  province_code: string;
+  canton_code: string;
+  locality: string;
+  status: string;
+  verified: boolean;
+  delivery_mode: string;
+  category: string | null;
+  items: number;
+}
+
+export interface MapData {
+  needs: MapNeed[];
+  donations: MapDonation[];
+  points: Point[];
+  deliveries: { need_id: string; status: string; lat: number; lng: number; approx: boolean }[];
+}
+
+export interface Notification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface ConversationRow {
+  id: string;
+  need_id: string | null;
+  donation_id: string | null;
+  user_id: string | null;
+  need_title: string | null;
+  donation_title: string | null;
+  last_body: string | null;
+  last_message_at: string;
+  unread: number;
+}
+
+export interface Thread {
+  id: string;
+  need: { id: string; title: string } | null;
+  donation: { id: string; title: string } | null;
+  inquiry: boolean;
+  my_sides: string[];
+  messages: { id: string; sender_side: string; sender_label: string; body: string; created_at: string; mine: boolean }[];
+}
+
+export interface MyPub extends PrivatePub {
+  via: 'cuenta' | 'organizacion' | 'enlace';
+  proposals_waiting: number;
 }

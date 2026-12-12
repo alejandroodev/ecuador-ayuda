@@ -76,23 +76,36 @@ export function busy(btn: HTMLButtonElement | null, on = true) {
 // ---------- Formatos (es-EC) ----------
 const LOCALE = 'es-EC';
 
-export function fmtTime(date: Date, timeZone?: string) {
-  return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone }).format(date);
-}
-
-export function fmtHour(date: Date, timeZone?: string) {
-  return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', hour12: false, timeZone }).format(date) + ':00';
-}
-
-export function fmtDay(date: Date, timeZone?: string) {
-  const s = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', timeZone }).format(date).replace('.', '');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 export function fmtDateTime(iso: string) {
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(
     new Date(iso),
   );
+}
+
+export function fmtDate(iso: string) {
+  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
+}
+
+const NUM = new Intl.NumberFormat(LOCALE);
+export const fmtNum = (n: number) => NUM.format(n);
+
+/** Fecha futura en palabras: "hoy", "mañana", "en 5 días" o la fecha. */
+export function untilText(iso: string): string {
+  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400_000);
+  if (days < 0) return `venció el ${fmtDate(iso)}`;
+  if (days === 0) return 'hoy';
+  if (days === 1) return 'mañana';
+  if (days < 15) return `en ${days} días`;
+  return fmtDate(iso);
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function timeAgo(iso: string): string {
@@ -107,10 +120,16 @@ export function timeAgo(iso: string): string {
   return fmtDateTime(iso);
 }
 
-export const fmtMm = (mm: number) => `${(Math.round(mm * 10) / 10).toString().replace('.', ',')} mm`;
+/** Convierte un valor datetime-local o date (hora local) a ISO UTC. */
+export const localToIso = (v: string) => (v ? new Date(v.length === 10 ? `${v}T23:59` : v).toISOString() : null);
 
-/** Convierte un valor datetime-local (hora local) a ISO UTC. */
-export const localToIso = (v: string) => (v ? new Date(v).toISOString() : null);
+/** ISO UTC a valor para <input type="date">. */
+export function isoToDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 /** ISO UTC a valor para <input type="datetime-local">. */
 export function isoToLocal(iso: string | null | undefined): string {

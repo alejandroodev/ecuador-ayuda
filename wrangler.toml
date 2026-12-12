@@ -16,13 +16,16 @@ database_name = "ecuador-ayuda"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations/sqlite"
 
+# Fotos (opcional): npx wrangler r2 bucket create ecuador-ayuda-archivos y quita los # de abajo.
+# Sin este almacén la página funciona igual, solo que sin fotos.
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "ecuador-ayuda-archivos"
+
 # Configuración pública (también se puede cambiar en el panel de Cloudflare).
 # Los secretos (JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, TURNSTILE_SECRET) van con:
 #   npx wrangler secret put JWT_SECRET
 [vars]
 APP_NAME = "Ecuador Ayuda"
-REGION_NAME = ""
-OFFICIAL_ALERTS_NAME = "INAMHI y la Secretaría de Gestión de Riesgos"
-OFFICIAL_ALERTS_URL = "https://www.inamhi.gob.ec"
 EMERGENCY_PHONE = "911"
 TURNSTILE_SITE_KEY = ""

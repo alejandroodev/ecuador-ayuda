@@ -1,183 +1,175 @@
-// Inicio: ¿hay peligro en mi zona? y qué hacer ahora.
-import { LEVEL_INFO } from '../../../src/shared/alertLevels';
-import { html, mount, on, $, type Html } from '../dom';
+// Inicio: qué es, acciones principales, lo urgente (o lo cercano), donaciones, resumen y organizaciones.
+import { provinceName } from '../../../src/shared/territory';
+import { $, busy, fmtNum, html, mount, on, toast } from '../dom';
 import { icon } from '../icons';
-import type { View } from '../router';
-import { state, subscribe } from '../state';
-import { openLocationSheet } from '../locationSheet';
+import { api, type Org, type Pub } from '../api';
+import { emptyState, loadInto, loadStats, orgKindLabel, pubRow, verificationTag } from '../components';
+import { state } from '../state';
 import { useGps } from '../location';
-import { toast, busy } from '../dom';
-import { alertRow, distanceTo, emptyState, loadPoints, loadStats, pointRow } from '../components';
-import { loadRainContext, type RainContext } from '../rainContext';
-import { headlineFor, hourStrip, shareButton, shareText, weatherCard } from './wxParts';
+import type { ViewContext } from '../router';
 
-function noLocation(): Html {
-  return html`<article class="card wx">
-    <div style="display:grid;gap:12px">
-      <h1 style="font-size:22px;line-height:1.25">¿Hay peligro de lluvia en tu zona?</h1>
-      <p class="muted">Comparte tu ubicación para ver el pronóstico de las próximas horas, las alertas de tu zona y los albergues más cercanos.</p>
-      <button class="btn btn-primary btn-block" type="button" data-gps>${icon('locate')} Usar mi ubicación</button>
-      <button class="btn btn-secondary btn-block" type="button" data-change-loc>${icon('search')} Buscar mi ciudad</button>
-      <p class="hint">Tu ubicación se queda en este teléfono; no se envía a nuestro servidor.</p>
-    </div>
-  </article>`;
-}
-
-function skeletonWeather(): Html {
-  return html`<article class="card" aria-busy="true" aria-label="Cargando el pronóstico">
-    <div class="skel skel-line" style="width:40%"></div>
-    <div style="display:flex;gap:16px;align-items:center;margin:16px 0">
-      <div class="skel" style="width:76px;height:76px;border-radius:50%"></div>
-      <div style="flex:1"><div class="skel" style="height:48px;width:50%"></div><div class="skel skel-line" style="width:60%"></div></div>
-    </div>
-    <div class="skel skel-line"></div><div class="skel skel-line" style="width:75%"></div>
-  </article>`;
-}
-
-function weatherBlock(ctx: RainContext): Html {
-  if (!state.location) return noLocation();
-  if (!ctx.forecast || !ctx.summary || !ctx.level) {
-    return html`<div class="err-box" role="alert"><b>No pudimos obtener el pronóstico</b>
-      <span>${ctx.forecastError ?? 'Inténtalo de nuevo en un momento.'}</span>
-      <div><button class="btn btn-secondary btn-sm" type="button" data-retry>${icon('refresh')} Reintentar</button></div></div>`;
-  }
-  return weatherCard(ctx);
-}
-
-function hoursBlock(ctx: RainContext): Html {
-  if (!state.location || !ctx.forecast) return html``;
-  return html`<section class="card" aria-labelledby="h-hours">
-    <h2 class="sec-title" id="h-hours">Próximas horas <a href="#/lluvia">Ver 7 días</a></h2>
-    ${hourStrip(ctx.forecast)}
-  </section>`;
-}
-
-function adviceBlock(ctx: RainContext): Html {
-  if (!ctx.level || !ctx.summary || !state.location) return html``;
-  const info = LEVEL_INFO[ctx.level];
-  const head = headlineFor(ctx);
-  return html`<section class="card" aria-labelledby="h-todo">
-    <h2 class="sec-title" id="h-todo">Qué hacer ahora</h2>
-    <ul class="advice">${info.advice.map((a) => html`<li>${icon('check')}<span>${a}</span></li>`)}</ul>
-    <div class="btn-row" style="margin-top:14px">${shareButton(shareText(ctx.level, state.location.name, ctx.summary, head.title))}</div>
-  </section>`;
-}
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function alertsBlock(ctx: RainContext): Html {
-  if (!ctx.alerts.length) return html``;
-  return html`<section class="card flush" aria-labelledby="h-alerts">
-    <h2 class="sec-title" id="h-alerts">${state.location ? 'Avisos para tu zona' : 'Avisos activos'}</h2>
-    <ul class="rows">${ctx.alerts.slice(0, 5).map(alertRow)}</ul>
-  </section>`;
-}
-
-function actionsBlock(stats: { openRequests: number; points: number } | null): Html {
-  return html`<nav class="actions" aria-label="Acciones">
-    <a class="action primary" href="#/pedidos/nuevo">${icon('help')}<div><b>Pedir ayuda</b><span>Agua, comida, abrigo, medicinas</span></div></a>
-    <a class="action" href="#/donar">${icon('heart')}<div><b>Quiero donar</b><span>${stats?.openRequests ? count(stats.openRequests, 'pedido abierto', 'pedidos abiertos') : 'Mira lo que se necesita'}</span></div></a>
-    <a class="action" href="#/mapa">${icon('map')}<div><b>Albergues y acopio</b><span>${stats?.points ? count(stats.points, 'punto activo', 'puntos activos') : 'En el mapa'}</span></div></a>
-    <a class="action" href="#/seguimiento">${icon('truck')}<div><b>Seguir una entrega</b><span>Con tu código ENT</span></div></a>
-  </nav>`;
-}
-
-export const inicioView: View = ({ root }) => {
+export function inicioView({ root }: ViewContext) {
   mount(
     root,
-    html`<h1 class="sr">Inicio</h1>
-      <div class="cols home">
-        <div class="stack" data-col="a">
-          <div data-wx>${state.location ? skeletonWeather() : noLocation()}</div>
-          <div data-actions>${actionsBlock(null)}</div>
-          <div data-hours></div>
-          <div data-alerts></div>
-          <div data-advice></div>
-          <div data-points></div>
+    html`<div class="home-head">
+        <h1>Ayuda que llega a quien la necesita</h1>
+        <p>Publica lo que necesitas o lo que puedes dar. Conectamos necesidades y donaciones por zona y seguimos cada entrega hasta que llega.</p>
+      </div>
+      <nav class="actions" aria-label="Acciones principales">
+        <a class="action primary" href="#/publicar/necesidad">${icon('hand')}<div><b>Necesito ayuda</b><span>Publica lo que falta</span></div></a>
+        <a class="action" href="#/necesidades">${icon('heart')}<div><b>Quiero donar</b><span>Mira lo que falta</span></div></a>
+        <a class="action" href="#/publicar/donacion">${icon('box')}<div><b>Tengo para donar</b><span>Publica tu donación</span></div></a>
+        <a class="action" href="#/mapa">${icon('map')}<div><b>Mapa</b><span>Necesidades y centros</span></div></a>
+      </nav>
+      <div class="cols">
+        <div class="stack">
+          <section class="card flush" aria-labelledby="h-urg">
+            <h2 class="sec-title" id="h-urg"><span data-urg-title></span><a href="#/necesidades?sort=urgencia">Ver todas</a></h2>
+            <div class="pad-x" data-urg-tools></div>
+            <div data-urg></div>
+          </section>
+          <section class="card flush" aria-labelledby="h-don">
+            <h2 class="sec-title" id="h-don">Donaciones disponibles<a href="#/donaciones">Ver todas</a></h2>
+            <div data-don></div>
+          </section>
         </div>
-        <div class="stack" data-col="b"></div>
+        <div class="stack">
+          <section class="card" aria-labelledby="h-now">
+            <h2 class="sec-title" id="h-now">Ahora en Ecuador<a href="#/estadisticas">Estadísticas</a></h2>
+            <div data-now></div>
+          </section>
+          <section class="card flush" aria-labelledby="h-prov">
+            <h2 class="sec-title" id="h-prov">Dónde falta más</h2>
+            <div data-prov></div>
+          </section>
+          <section class="card flush" aria-labelledby="h-org">
+            <h2 class="sec-title" id="h-org">Organizaciones<a href="#/organizaciones">Ver todas</a></h2>
+            <div data-org></div>
+          </section>
+          <form class="card track-form" data-track>
+            <label class="sec-title" for="home-code">Seguir una entrega</label>
+            <div class="inline-form">
+              <input class="input code-input" id="home-code" name="code" placeholder="ENT-XXXXXX" maxlength="12" autocomplete="off" required />
+              <button class="btn btn-primary" type="submit">Ver</button>
+            </div>
+          </form>
+        </div>
       </div>`,
   );
 
-  // Celular: una columna con el peligro y las acciones primero.
-  // Escritorio: pronóstico y avisos a la izquierda; acciones, qué hacer y puntos a la derecha.
-  // Se mueven los nodos (no solo el orden visual) para que el teclado y el lector de pantalla sigan el mismo orden.
-  const slot = (k: string) => $(`[data-${k}]`, root)!;
-  const colA = $('[data-col="a"]', root)!;
-  const colB = $('[data-col="b"]', root)!;
-  const wide = window.matchMedia('(min-width: 900px)');
-  const arrange = () => {
-    if (wide.matches) {
-      colA.append(slot('wx'), slot('hours'), slot('alerts'));
-      colB.append(slot('actions'), slot('advice'), slot('points'));
-    } else {
-      colA.append(slot('wx'), slot('actions'), slot('hours'), slot('alerts'), slot('advice'), slot('points'));
-    }
-    colB.hidden = !wide.matches;
-  };
-  arrange();
-  wide.addEventListener('change', arrange);
-
-  let alive = true;
-  const load = async (force = false) => {
-    const ctx = await loadRainContext(force);
-    if (!alive) return;
-    mount(slot('wx'), weatherBlock(ctx));
-    mount(slot('hours'), hoursBlock(ctx));
-    mount(slot('alerts'), alertsBlock(ctx));
-    mount(slot('advice'), adviceBlock(ctx));
-  };
-
-  const loadSide = async () => {
-    const [stats, points] = await Promise.allSettled([loadStats(), loadPoints()]);
-    if (!alive) return;
-    if (stats.status === 'fulfilled') mount($('[data-actions]', root)!, actionsBlock(stats.value));
-    const box = $('[data-points]', root)!;
-    if (points.status === 'rejected') {
-      mount(box, html``);
-      return;
-    }
-    const list = points.value
-      .map((p) => ({ p, km: distanceTo(p.lat, p.lng) }))
-      .sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
-      .slice(0, 4);
+  const urgBox = $('[data-urg]', root)!;
+  const loadUrgent = () => {
+    const loc = state.location;
+    $('[data-urg-title]', root)!.textContent = loc ? `Necesidades cerca de ${loc.name}` : 'Necesidades urgentes';
     mount(
-      box,
-      html`<section class="card flush" aria-labelledby="h-points">
-        <h2 class="sec-title" id="h-points">${state.location ? 'Puntos de ayuda cercanos' : 'Puntos de ayuda'} <a href="#/mapa">Ver mapa</a></h2>
-        ${list.length
-          ? html`<ul class="rows">${list.map(({ p, km }) => pointRow(p, km))}</ul>`
-          : emptyState('tent', 'Aún no hay puntos publicados', 'Cuando los coordinadores registren albergues o centros de acopio, aparecerán aquí con su distancia.')}
-      </section>`,
+      $('[data-urg-tools]', root)!,
+      loc ? html`` : html`<button class="btn btn-secondary btn-sm" type="button" data-near>${icon('locate')} Ver las de mi zona</button>`,
+    );
+    const q = loc ? `sort=cerca&lat=${loc.lat}&lng=${loc.lng}` : 'sort=urgencia';
+    loadInto(
+      urgBox,
+      () => api.get<{ items: Pub[]; total: number }>(`/needs?${q}&limit=6`),
+      (r) =>
+        mount(
+          urgBox,
+          r.items.length
+            ? html`<ul class="rows">${r.items.map(pubRow)}</ul>`
+            : emptyState('check', 'No hay necesidades abiertas', 'Cuando alguien publique una necesidad aparecerá aquí.'),
+        ),
+      4,
     );
   };
+  loadUrgent();
 
-  void load();
-  void loadSide();
+  const donBox = $('[data-don]', root)!;
+  loadInto(
+    donBox,
+    () => api.get<{ items: Pub[] }>('/donations?limit=4'),
+    (r) =>
+      mount(
+        donBox,
+        r.items.length
+          ? html`<ul class="rows">${r.items.map(pubRow)}</ul>`
+          : emptyState('box', 'Aún no hay donaciones publicadas', '¿Tienes algo para dar?', html`<a class="btn btn-primary btn-sm" href="#/publicar/donacion">Publicar una donación</a>`),
+      ),
+    3,
+  );
+
+  const nowBox = $('[data-now]', root)!;
+  const provBox = $('[data-prov]', root)!;
+  loadInto(
+    nowBox,
+    () => loadStats(),
+    (s) => {
+      const row = (ico: string, label: string, n: number, sub = '') =>
+        html`<li class="fact-row">${icon(ico)}<span>${label}${sub ? html` <span class="muted">${sub}</span>` : ''}</span><b class="num">${fmtNum(n)}</b></li>`;
+      mount(
+        nowBox,
+        html`<ul class="facts-list">
+          ${row('hand', 'Necesidades abiertas', s.needs.open, s.needs.critical ? `· ${fmtNum(s.needs.critical)} críticas` : '')}
+          ${row('check', 'Necesidades cubiertas', s.needs.covered)}
+          ${row('heart', 'Donaciones disponibles', s.donations.available)}
+          ${row('truck', 'Entregas recibidas', s.deliveries.completed, s.deliveries.active ? `· ${fmtNum(s.deliveries.active)} en curso` : '')}
+          ${row('building', 'Organizaciones verificadas', s.organizations.verified)}
+          ${row('box', 'Centros de acopio', s.points)}
+          ${row('users', 'Voluntarios', s.volunteers)}
+        </ul>`,
+      );
+      const top = s.by_province.filter((p) => p.open > 0).slice(0, 5);
+      mount(
+        provBox,
+        top.length
+          ? html`<ul class="rows">${top.map(
+              (p) => html`<li><a class="row-link compact" href="#/necesidades?province=${p.province_code}">
+                <span class="row-main"><span class="row-title">${provinceName(p.province_code)}</span>
+                  <span class="row-sub">${p.critical ? `${p.critical} críticas · ` : ''}${p.donations} donaciones disponibles</span></span>
+                <span class="row-end num"><b>${fmtNum(p.open)}</b> abiertas</span>${icon('chevron', 'chev')}</a></li>`,
+            )}</ul>`
+          : html`<p class="pad muted">Sin necesidades abiertas por ahora.</p>`,
+      );
+    },
+    5,
+  );
+
+  const orgBox = $('[data-org]', root)!;
+  loadInto(
+    orgBox,
+    () => api.get<{ items: Org[] }>('/organizations?limit=5'),
+    (r) =>
+      mount(
+        orgBox,
+        r.items.length
+          ? html`<ul class="rows">${r.items.map(
+              (o) => html`<li><a class="row-link compact" href="#/organizacion/${o.id}">
+                <span class="ico">${icon('building')}</span>
+                <span class="row-main"><span class="row-title">${o.name}</span>
+                  <span class="row-sub">${orgKindLabel(o.kind)}${o.province_code ? ` · ${provinceName(o.province_code)}` : ''}</span>
+                  ${o.verification_status === 'verificada' ? html`<span class="row-tags">${verificationTag('verificada')}</span>` : ''}</span>
+                ${icon('chevron', 'chev')}</a></li>`,
+            )}</ul>
+            <div class="pad"><a class="btn btn-ghost btn-sm" href="#/organizaciones/nueva">${icon('plus')} Registrar tu organización</a></div>`
+          : html`<div class="pad"><p class="muted">Aún no hay organizaciones registradas.</p>
+              <a class="btn btn-secondary btn-sm" href="#/organizaciones/nueva">Registrar una organización</a></div>`,
+      ),
+    3,
+  );
 
   const offs = [
-    subscribe('location', () => {
-      mount($('[data-wx]', root)!, skeletonWeather());
-      void load();
-      void loadSide();
-    }),
-    on(root, 'click', '[data-change-loc]', () => openLocationSheet()),
-    on(root, 'click', '[data-retry]', () => void load(true)),
-    on(root, 'click', '[data-gps]', async (_e, btn) => {
+    on(root, 'click', '[data-near]', async (_e, btn) => {
       busy(btn as HTMLButtonElement);
       try {
         await useGps();
+        loadUrgent();
       } catch (err) {
         toast((err as Error).message, 'error', 6000);
         busy(btn as HTMLButtonElement, false);
       }
     }),
+    on<SubmitEvent>(root, 'submit', '[data-track]', (e, form) => {
+      e.preventDefault();
+      const code = ((form as HTMLFormElement).elements.namedItem('code') as HTMLInputElement).value.trim().toUpperCase();
+      if (code) location.hash = `/seguimiento/${encodeURIComponent(code)}`;
+    }),
   ];
-  const timer = setInterval(() => void load(), 30 * 60 * 1000);
-  return () => {
-    alive = false;
-    wide.removeEventListener('change', arrange);
-    clearInterval(timer);
-    offs.forEach((off) => off());
-  };
-};
+  return () => offs.forEach((o) => o());
+}

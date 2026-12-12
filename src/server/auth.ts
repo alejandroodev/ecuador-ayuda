@@ -1,12 +1,9 @@
 import { getCookie } from 'hono/cookie';
 import { sign, verify } from 'hono/jwt';
-import type { MiddlewareHandler } from 'hono';
-import type { AppContext, AppEnv, SessionUser } from './env.js';
-import type { Role } from '../shared/constants.js';
-import { fail } from './http.js';
+import type { AppContext, SessionUser } from './env.js';
 
 export const SESSION_COOKIE = 'al_session';
-export const SESSION_DAYS = 7;
+export const SESSION_DAYS = 14;
 
 const enc = new TextEncoder();
 
@@ -45,10 +42,10 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 export async function createSessionToken(user: SessionUser, secret: string): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  return sign({ sub: user.id, role: user.role, iat: now, exp: now + SESSION_DAYS * 86400 }, secret, 'HS256');
+  return sign({ sub: user.id, iat: now, exp: now + SESSION_DAYS * 86400 }, secret, 'HS256');
 }
 
-/** Carga el usuario de la cookie de sesión (y comprueba que siga activo). */
+/** Carga el usuario de la cookie de sesión (y comprueba que siga activo; el rol se lee siempre de la base). */
 export async function loadSessionUser(c: AppContext): Promise<SessionUser | null> {
   const token = getCookie(c, SESSION_COOKIE);
   const secret = c.get('config').jwtSecret;
@@ -58,27 +55,13 @@ export async function loadSessionUser(c: AppContext): Promise<SessionUser | null
     if (typeof payload.sub !== 'string') return null;
     const row = await c
       .get('db')
-      .get<SessionUser & { active: number }>('SELECT id, name, email, role, active FROM users WHERE id = ?', [
-        payload.sub,
-      ]);
+      .get<SessionUser & { active: number }>('SELECT id, name, email, role, active FROM users WHERE id = ?', [payload.sub]);
     if (!row || !Number(row.active)) return null;
     return { id: row.id, name: row.name, email: row.email, role: row.role };
   } catch {
     return null;
   }
 }
-
-/** Exige sesión iniciada. `admin` también pasa los controles de `coordinador`. */
-export const requireRole =
-  (role: Role = 'coordinador'): MiddlewareHandler<AppEnv> =>
-  async (c, next) => {
-    const user = c.get('user');
-    if (!user) fail(401, 'Inicia sesión para continuar.');
-    if (role === 'admin' && user!.role !== 'admin') fail(403, 'Solo un administrador puede hacer esto.');
-    await next();
-  };
-
-export const isStaff = (c: AppContext) => c.get('user') !== null;
 
 /** La cookie es Secure salvo en http://localhost durante el desarrollo. */
 export function isSecureRequest(c: AppContext): boolean {
