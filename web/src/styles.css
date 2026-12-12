@@ -220,9 +220,11 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px var(--pad) 24px; outline
 .saver-notice > span { flex: 1 1 220px; }
 
 /* ---------- Tipografía ---------- */
-.home-head { display: grid; gap: 6px; padding: 4px 0; }
+.home-head { display: grid; gap: 8px; }
+[data-mine]:empty { display: none; }
 .home-head h1 { font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
-.home-head p { color: var(--ink-2); max-width: 62ch; }
+.home-head p { color: var(--ink-2); font-size: 15px; max-width: 62ch; text-wrap: pretty; }
+.home-head .inline-ico { color: var(--ink-3); margin-right: 2px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .page-head h1 { font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; }
 .page-head p { color: var(--ink-3); margin-top: 4px; max-width: 62ch; }
@@ -230,7 +232,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px var(--pad) 24px; outline
 .detail-head h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .detail-head .row-tags { margin-top: 0; }
 .sec-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sec-title a { font-size: 14px; font-weight: 600; text-decoration: none; }
+/* El enlace del título («Ver todas») mide 44px de alto sin agrandar la cabecera. */
+.sec-title a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; margin: -12px -8px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .sec-title svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .muted { color: var(--ink-3); }
 .small { font-size: 14px; }
@@ -336,6 +339,47 @@ a.row-title:hover { text-decoration: underline; }
 .action.primary > svg { stroke: #fff; }
 .action.primary span { color: #eff6ff; }
 .actions-2, .actions.actions-2 { grid-template-columns: 1fr 1fr; }
+
+/* Inicio: dos lados. Cada quien se encuentra en «Necesito ayuda» o «Quiero ayudar» y ve qué puede hacer. */
+.doors { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 8px; }
+.door-card .row-link.compact { min-height: 60px; padding-top: 8px; padding-bottom: 8px; }
+.door { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.door-title { font-size: 21px; line-height: 1.25; letter-spacing: -0.01em; font-weight: 700; }
+.need-cta {
+  display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 14px 16px;
+  background: var(--accent); color: var(--accent-ink); text-decoration: none; transition: background-color 0.15s;
+}
+.need-cta:hover, .need-cta:active { background: var(--accent-hover); }
+.need-cta-ico { width: 48px; height: 48px; flex: none; border-radius: 14px; background: rgb(255 255 255 / 0.16); display: grid; place-items: center; }
+.need-cta-ico svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.need-cta-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.need-cta-text b { font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; }
+.need-cta-text span { font-size: 15px; line-height: 1.4; color: #eff6ff; } /* 4,7:1 sobre el azul */
+.need-cta .chev { stroke: currentColor; width: 22px; height: 22px; }
+/* Dentro de una tarjeta con esquinas recortadas, el anillo de foco va por dentro para que no se corte. */
+.door-card .row-link:focus-visible, .mine-card .row-link:focus-visible, .need-cta:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.need-cta:focus-visible { outline-color: #fff; }
+.door-track { display: grid; gap: 12px; }
+.door-track-text { display: grid; gap: 2px; }
+/* Listas vacías del inicio: una frase, no un bloque grande por tarjeta. */
+.home-empty { padding: 4px 16px 16px; }
+[data-urg-tools]:not(:empty) { padding-bottom: 8px; }
+@media (min-width: 720px) {
+  .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "need help" "track track"; gap: 16px; align-items: start; }
+  .door-need { grid-area: need; }
+  .door-help { grid-area: help; }
+  /* Seguir una entrega sirve a los dos lados: una franja a todo el ancho, el texto a la izquierda y el código a la derecha. */
+  .door-track { grid-area: track; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); align-items: center; gap: 16px; }
+  /* Así funciona: los cuatro pasos en fila, unidos por el mismo filete. */
+  .how .process { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .how .process li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; padding-bottom: 0; }
+  .how .process li::after { left: 36px; right: -8px; top: 13px; bottom: auto; width: auto; height: 2px; }
+  .how .process-dot { justify-self: start; }
+  .how .process-text { padding-top: 0; }
+}
+@media (min-width: 960px) {
+  .doors { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+}
 
 /* Cómo funciona: el camino de la ayuda en cuatro pasos (mismo lenguaje que la línea de tiempo). */
 .process { display: grid; }

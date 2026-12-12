@@ -207,6 +207,17 @@ components:
     rounded: "{rounded.card}"
     padding: "{spacing.pad}"
     height: "112px"
+  need-cta:
+    backgroundColor: "{colors.action-blue}"
+    textColor: "{colors.card-white}"
+    typography: "{typography.step-title}"
+    padding: "14px 16px"
+    height: "84px"
+  door-row:
+    backgroundColor: "{colors.card-white}"
+    textColor: "{colors.night-ink}"
+    padding: "8px 16px"
+    height: "60px"
   stat-tile:
     backgroundColor: "{colors.card-white}"
     textColor: "{colors.night-ink}"
@@ -286,7 +297,7 @@ El logo es un corazón formado por dos manos que se encuentran, con los colores 
 Paleta de app de servicios: neutros grises fríos, un azul de acción, una escala de urgencia que solo aparece en necesidades y un vocabulario de marcadores para el mapa.
 
 ### Primary
-- **Azul de acción** (#2563eb): botones primarios, la tarjeta "Necesito ayuda", opciones seleccionadas, pestañas activas, anillo de foco (3 px), barra de "recibido", pasos completados, burbujas de mis mensajes. Texto blanco encima en ambos temas (5,2:1).
+- **Azul de acción** (#2563eb): botones primarios, el botón «Pedir ayuda» del inicio, opciones seleccionadas, pestañas activas, anillo de foco (3 px), barra de "recibido", pasos completados, burbujas de mis mensajes. Texto blanco encima en ambos temas (5,2:1).
 - **Azul de acción profundo** (#1d4ed8): hover de botones primarios y texto azul (enlaces) en claro; en oscuro el texto azul pasa a #93c5fd.
 - **Lavado azul** (#dbeafe; oscuro #172b4d): navegación activa, cajas de privacidad, fondo de íconos de fila, etiqueta `blue`. El tramo "comprometido" de la barra de avance es el azul al 38 % sobre la tarjeta.
 
@@ -318,7 +329,7 @@ Paleta de app de servicios: neutros grises fríos, un azul de acción, una escal
 - **Hero** (700, 28px, -0.02em, `text-wrap: balance`): el titular del inicio.
 - **Headline** (700, 26px, 1.15): título de página y de ficha.
 - **Stat** (700, 28px, tabular): cifras de las fichas de estadísticas y del panel.
-- **Step title** (700, 21px): título de cada paso del asistente para publicar.
+- **Step title** (700, 21px): título de cada paso del asistente para publicar y de los dos lados del inicio («Necesito ayuda», «Quiero ayudar»).
 - **Title** (700, 18px): títulos de sección dentro de tarjetas.
 - **Emphasis** (700, 17px): título de estados vacíos y de errores; cifras del resumen del inicio.
 - **Body** (16px, 1.5): texto corrido, botones (600), campos (nunca menos de 16px en campos). Prosa a 62-68ch, `text-wrap: pretty`.
@@ -335,7 +346,7 @@ Barra superior fija de 60px (logo horizontal; campana y cuenta a la derecha) y, 
 
 Ritmo de espacio: 6 / 8 / 12 / 16 / 24px. Filas de lista de 64px (56px las compactas).
 
-**The Thumb Rule.** Ningún objetivo táctil mide menos de 44px; los botones y campos estándar miden 48px.
+**The Thumb Rule.** Ningún objetivo táctil mide menos de 44px; los botones y campos estándar miden 48px. Los enlaces de los títulos de tarjeta («Ver todas») también miden 44px de alto, con margen negativo para no agrandar la cabecera.
 
 ## Elevation & Depth
 
@@ -373,6 +384,16 @@ Cuatro pasos: **qué** (productos y, en el mismo paso, la foto), **detalles** (u
 
 ### Process Steps
 El camino de la ayuda en cuatro pasos (publicar, aceptar, coordinar la entrega, confirmar lo recibido), con el mismo lenguaje que la línea de tiempo: puntos de 28px numerados, filete de 2px entre ellos, hechos en azul con marca y el actual con anillo de lavado azul. Va en «Publicar» (Cómo funciona) y en las pantallas finales (Qué pasa ahora). La numeración se justifica porque el orden es la información.
+
+### Home Doors (Inicio: dos lados)
+La portada se entiende en segundos porque cada quien se encuentra en uno de dos lados, con su verbo. Arriba, el titular «Pide ayuda o ayuda a quien la necesita» y una línea con candado: «Pide o dona sin cuenta. Tu teléfono no se publica.» (no promete más: registrar una organización y tomar traslados sí piden cuenta) Si este teléfono ya publicó algo (o hay sesión), antes de los lados va una fila «Ver en qué va lo tuyo» con el título de lo último publicado, para no publicarlo dos veces.
+
+- **Necesito ayuda** (título de 21px fuera de la tarjeta): una tarjeta que abre con «Pedir ayuda» en azul de acción (84px, ícono de mano en cuadro blanco al 16 %, «Agua, comida, abrigo o medicinas» en #eff6ff, 4,7:1) y sigue con filas de 60px: «Ver lo que se está donando», «Albergues y centros de acopio» (el mapa con solo la capa de centros) y «Llamar al 911» (sin chevrón, nunca en rojo).
+- **Quiero ayudar**: cuatro filas de 60px con ícono en cuadro de lavado azul: «Donar lo que falta» (necesidades por urgencia), «Tengo algo para donar» (publicar), «Ser voluntario» (Voluntariado: mingas sin cuenta o traslados con cuenta) y «Soy una organización» (Organizaciones).
+- **Seguir una entrega** (sirve a los dos lados): título h2, la pista «Con el código que te compartieron.» y el código ENT- con «Ver»; desde 720px es una franja a todo el ancho, el texto a la izquierda y el código a la derecha (hasta 360px).
+- **Así funciona**: los Process Steps de cualquier publicación, en columna en el celular y en fila desde 720px (el filete une los puntos en horizontal).
+
+En el celular (390×844) los dos títulos y las ocho filas caben en la primera pantalla. Desde 720px los lados van en dos columnas (desde 960px, 1.4fr / 1fr, como el contenido) y el seguimiento va debajo de los dos. Debajo siguen lo que pasa ahora: necesidades urgentes (o cercanas), llamados y donaciones a la izquierda; dónde falta más, las cifras y las organizaciones a la derecha. Los anillos de foco dentro de tarjetas recortadas van por dentro (`outline-offset: -3px`).
 
 ### Next-Step Card ("Lo que te toca ahora")
 Primera tarjeta de Gestionar: una lista corta de tareas, cada una con ícono en cuadro de lavado azul, frase en negrita (qué hacer), una línea de contexto y su botón (Responder, Programar entrega, Confirmar lo que llegó, Agregar foto, Sí, sigue vigente). Sin tareas, un estado de espera con su acción secundaria (compartir por WhatsApp o ver necesidades). Los ofrecimientos o pedidos por responder se agrupan por publicación: cantidades editables en una columna, un solo «Aceptar» (lo que queda en 0 se rechaza) y «Rechazar todo».
@@ -419,7 +440,7 @@ Lo opcional de un formulario (descripción, mensaje, fechas, indicaciones) va pl
 - **Borrador recuperado**: aviso neutro arriba del formulario, «Seguimos donde te quedaste (hace 5 min)», con «Empezar de cero» a la derecha. Publicar y ofrecer guardan lo escrito en el teléfono mientras se llena.
 - **Señal lenta al leer**: si la red tarda más de 4 s y hay copia guardada, se muestra la copia y una franja en lavado de precaución: «La señal está lenta: te mostramos lo guardado hace 7 min. Lo nuevo está en camino.»; cuando llega, cambia a «Ya llegó lo más reciente.» con «Actualizar». Sin copia, se espera a la red.
 - **Señal lenta al enviar**: si no llega respuesta en 30 s, el error dice «La señal está muy lenta y no llegó respuesta. Vuelve a tocar el botón: no se enviará dos veces.» Cada envío lleva su clave y el servidor no repite la acción.
-- **Vacío**: centrado, ícono de 44px, título 17px (no es encabezado) y texto de 42ch.
+- **Vacío**: centrado, ícono de 44px, título 17px (no es encabezado) y texto de 42ch. En las tarjetas del inicio, una sola frase en tinta apagada (sin ícono), y las cifras en cero se dicen en una frase («Todavía no hay actividad…»), no en ocho ceros.
 - **Carga**: esqueletos con brillo de tarjeta hundida a filete. Antes de que cargue la página, el corazón del logo (ver Brand).
 
 ## Do's and Don'ts

@@ -1,28 +1,89 @@
-// Inicio: qué es, acciones principales, lo urgente (o lo cercano), llamados, donaciones, resumen y organizaciones.
+// Inicio: en los primeros segundos, cada quien se encuentra a sí mismo en uno de dos lados
+// («Necesito ayuda» o «Quiero ayudar») con lo que puede hacer; después, cómo funciona y lo que pasa ahora.
 import { provinceName } from '../../../src/shared/territory';
-import { $, busy, fmtNum, html, mount, on, toast, whenVisible } from '../dom';
+import { $, busy, fmtNum, html, mount, on, toast, whenVisible, type Html } from '../dom';
 import { icon } from '../icons';
 import { api, type Call, type Org, type Pub } from '../api';
 import { callRow } from '../calls';
+import { links } from '../links';
 import { savedData } from '../remember';
-import { emptyState, loadInto, loadStats, orgKindLabel, pubRow, skeletonRows, verificationTag } from '../components';
-import { state } from '../state';
+import { loadInto, loadStats, orgKindLabel, processSteps, pubRow, skeletonRows, verificationTag } from '../components';
+import { state, subscribe } from '../state';
 import { useGps } from '../location';
 import type { ViewContext } from '../router';
+
+/** Una puerta: ícono, qué hacer y, debajo, una línea que dice qué pasa al tocarla. */
+const doorLink = (href: string, ico: string, title: string, sub: string, end: Html = icon('chevron', 'chev')) =>
+  html`<a class="row-link compact" href="${href}">
+    <span class="ico">${icon(ico)}</span>
+    <span class="row-main"><span class="row-title">${title}</span><span class="row-sub">${sub}</span></span>
+    ${end}</a>`;
+const door = (href: string, ico: string, title: string, sub: string) => html`<li>${doorLink(href, ico, title, sub)}</li>`;
+/** Emergencias: una fila tranquila (nunca en rojo), con el número que da la configuración. */
+const sosLink = () => {
+  const n = state.config.emergencyPhone;
+  return doorLink(`tel:${n}`, 'phone', `Llamar al ${n}`, 'Si hay riesgo para la vida', html``);
+};
+
+/** Quien ya publicó desde este teléfono (o tiene cuenta) ve primero en qué va lo suyo, para no volver a publicarlo. */
+function mineRow(): Html {
+  const mine = links().filter((l) => l.kind === 'need' || l.kind === 'donation');
+  if (!mine.length && !state.user) return html``;
+  const sub = mine.length
+    ? `«${mine[0].title}»${mine.length > 1 ? ` y ${mine.length - 1} más` : ''}`
+    : 'Tus publicaciones y entregas';
+  return html`<ul class="card flush rows mine-card">${door('#/mi', 'clock', 'Ver en qué va lo tuyo', sub)}</ul>`;
+}
 
 export function inicioView({ root }: ViewContext) {
   mount(
     root,
     html`<div class="home-head">
-        <h1>Ayuda que llega a quien la necesita</h1>
-        <p>Publica lo que necesitas o lo que puedes dar. Conectamos necesidades y donaciones por zona y seguimos cada entrega hasta que llega.</p>
+        <h1>Pide ayuda o ayuda a quien la necesita</h1>
+        <p>${icon('lock', 'inline-ico')} Pide o dona sin cuenta. Tu teléfono no se publica.</p>
       </div>
-      <nav class="actions" aria-label="Acciones principales">
-        <a class="action primary" href="#/publicar/necesidad">${icon('hand')}<div><b>Necesito ayuda</b><span>Publica lo que falta</span></div></a>
-        <a class="action" href="#/necesidades">${icon('heart')}<div><b>Quiero donar</b><span>Elige una necesidad y ofrece</span></div></a>
-        <a class="action" href="#/publicar/donacion">${icon('box')}<div><b>Tengo para donar</b><span>Publícalo y que te lo pidan</span></div></a>
-        <a class="action" href="#/marcar">${icon('pin')}<div><b>Ya entregué ayuda</b><span>Márcalo en el mapa</span></div></a>
-      </nav>
+      <div data-mine>${mineRow()}</div>
+      <div class="doors">
+        <section class="door door-need" aria-labelledby="h-need">
+          <h2 class="door-title" id="h-need">Necesito ayuda</h2>
+          <div class="card flush door-card">
+            <a class="need-cta" href="#/publicar/necesidad">
+              <span class="need-cta-ico">${icon('hand')}</span>
+              <span class="need-cta-text"><b>Pedir ayuda</b><span>Agua, comida, abrigo o medicinas</span></span>
+              ${icon('chevron', 'chev')}
+            </a>
+            <ul class="rows">
+              ${door('#/donaciones', 'heart', 'Ver lo que se está donando', 'Pide lo que te sirva')}
+              ${door('#/mapa?capas=points', 'tent', 'Albergues y centros de acopio', 'Los que hay cerca, en el mapa')}
+              <li data-sos>${sosLink()}</li>
+            </ul>
+          </div>
+        </section>
+        <section class="door door-help" aria-labelledby="h-help">
+          <h2 class="door-title" id="h-help">Quiero ayudar</h2>
+          <ul class="card flush rows door-card">
+            ${door('#/necesidades?sort=urgencia', 'handshake', 'Donar lo que falta', 'Mira qué piden y ofrece lo tuyo')}
+            ${door('#/publicar/donacion', 'box', 'Tengo algo para donar', 'Publícalo y que te lo pidan')}
+            ${door('#/voluntariado', 'users', 'Ser voluntario', 'Mingas, repartos y traslados')}
+            ${door('#/organizaciones', 'building', 'Soy una organización', 'Fundación, iglesia o centro de acopio')}
+          </ul>
+        </section>
+        <section class="card door-track" aria-labelledby="h-track">
+          <div class="door-track-text">
+            <h2 class="sec-title" id="h-track">Seguir una entrega</h2>
+            <p class="small muted" id="home-code-hint">Con el código que te compartieron.</p>
+          </div>
+          <form class="inline-form" data-track>
+            <label class="sr" for="home-code">Código de la entrega</label>
+            <input class="input code-input" id="home-code" name="code" placeholder="ENT-XXXXXX" maxlength="12" autocomplete="off" aria-describedby="home-code-hint" required />
+            <button class="btn btn-primary" type="submit">Ver</button>
+          </form>
+        </section>
+      </div>
+      <section class="card how" aria-labelledby="h-how">
+        <h2 class="sec-title" id="h-how">Así funciona</h2>
+        ${processSteps('any')}
+      </section>
       <div class="cols">
         <div class="stack">
           <section class="card flush" aria-labelledby="h-urg">
@@ -40,28 +101,27 @@ export function inicioView({ root }: ViewContext) {
           </section>
         </div>
         <div class="stack">
-          <section class="card" aria-labelledby="h-now">
-            <h2 class="sec-title" id="h-now">Ahora en Ecuador<a href="#/estadisticas">Estadísticas</a></h2>
-            <div data-now></div>
-          </section>
           <section class="card flush" aria-labelledby="h-prov">
             <h2 class="sec-title" id="h-prov">Dónde falta más<a href="#/zonas">Por zona</a></h2>
             <div data-prov></div>
+          </section>
+          <section class="card" aria-labelledby="h-now">
+            <h2 class="sec-title" id="h-now">Ahora en Ecuador<a href="#/estadisticas">Estadísticas</a></h2>
+            <div data-now></div>
           </section>
           <section class="card flush" aria-labelledby="h-org">
             <h2 class="sec-title" id="h-org">Organizaciones<a href="#/organizaciones">Ver todas</a></h2>
             <div data-org></div>
           </section>
-          <form class="card track-form" data-track>
-            <label class="sec-title" for="home-code">Seguir una entrega</label>
-            <div class="inline-form">
-              <input class="input code-input" id="home-code" name="code" placeholder="ENT-XXXXXX" maxlength="12" autocomplete="off" required />
-              <button class="btn btn-primary" type="submit">Ver</button>
-            </div>
-          </form>
         </div>
       </div>`,
   );
+
+  // «Lo tuyo» aparece en cuanto se sabe que hay sesión o algo publicado; el número de emergencias, cuando llega la configuración.
+  const renderMine = () => mount($('[data-mine]', root)!, mineRow());
+  const renderSos = () => mount($('[data-sos]', root)!, sosLink());
+  window.addEventListener('ea:links', renderMine);
+  const unsubs = [subscribe('user', renderMine), subscribe('config', renderSos)];
 
   const urgBox = $('[data-urg]', root)!;
   const loadUrgent = () => {
@@ -80,7 +140,7 @@ export function inicioView({ root }: ViewContext) {
           urgBox,
           r.items.length
             ? html`<ul class="rows">${r.items.map(pubRow)}</ul>`
-            : emptyState('check', 'No hay necesidades abiertas', 'Cuando alguien publique una necesidad aparecerá aquí.'),
+            : html`<p class="home-empty muted">No hay necesidades abiertas por ahora. Cuando alguien publique una, aparecerá aquí.</p>`,
         ),
       4,
     );
@@ -107,7 +167,7 @@ export function inicioView({ root }: ViewContext) {
         callBox,
         r.items.length
           ? html`<ul class="rows">${r.items.map(callRow)}</ul>`
-          : html`<p class="pad muted small">No hay llamados por ahora. ¿Organizas una minga o un reparto? <a href="#/llamar">Haz un llamado</a>.</p>`,
+          : html`<p class="home-empty muted">No hay llamados por ahora. ¿Organizas una minga o un reparto? <a href="#/llamar">Haz un llamado</a>.</p>`,
       ),
     2,
   ));
@@ -121,7 +181,7 @@ export function inicioView({ root }: ViewContext) {
         donBox,
         r.items.length
           ? html`<ul class="rows">${r.items.map(pubRow)}</ul>`
-          : emptyState('box', 'Aún no hay donaciones publicadas', '¿Tienes algo para dar?', html`<a class="btn btn-primary btn-sm" href="#/publicar/donacion">Publicar una donación</a>`),
+          : html`<p class="home-empty muted">Aún no hay donaciones publicadas. ¿Tienes algo para dar? <a href="#/publicar/donacion">Publícalo</a>.</p>`,
       ),
     3,
   ));
@@ -134,6 +194,14 @@ export function inicioView({ root }: ViewContext) {
     (s) => {
       const row = (ico: string, label: string, n: number, sub = '') =>
         html`<li class="fact-row">${icon(ico)}<span>${label}${sub ? html` <span class="muted">${sub}</span>` : ''}</span><b class="num">${fmtNum(n)}</b></li>`;
+      // Al empezar todo está en cero: una frase dice más que ocho ceros seguidos.
+      const total =
+        s.needs.open + s.needs.covered + s.donations.available + s.deliveries.completed + s.deliveries.active +
+        s.organizations.verified + s.points + s.volunteers;
+      if (!total) {
+        mount(nowBox, html`<p class="muted">Todavía no hay actividad. Las cifras aparecen con la primera necesidad o donación publicada.</p>`);
+        return;
+      }
       mount(
         nowBox,
         html`<ul class="facts-list">
@@ -160,7 +228,7 @@ export function inicioView({ root }: ViewContext) {
     ({ rows, zones }) =>
       mount(
         provBox,
-        zones.length ? html`<ul class="rows">${zones.map(rows)}</ul>` : html`<p class="pad muted">Sin necesidades abiertas por ahora.</p>`,
+        zones.length ? html`<ul class="rows">${zones.map(rows)}</ul>` : html`<p class="home-empty muted">Sin necesidades abiertas por ahora.</p>`,
       ),
     3,
   ));
@@ -208,5 +276,7 @@ export function inicioView({ root }: ViewContext) {
   return () => {
     offs.forEach((o) => o());
     later.forEach((o) => o());
+    unsubs.forEach((o) => o());
+    window.removeEventListener('ea:links', renderMine);
   };
 }

@@ -14,12 +14,18 @@ export async function voluntariadoView({ root }: ViewContext) {
   if (!state.user) {
     mount(
       root,
-      html`${pageHead('Voluntariado', 'Lleva ayuda de quien dona a quien la necesita.')}
-        <div class="card stack-tight">
-          <p>Si tienes vehículo o tiempo para ayudar a mover donaciones, crea tu perfil de voluntariado. Verás los traslados que buscan a alguien en tu zona y podrás tomarlos.</p>
+      html`${pageHead('Voluntariado', 'Pon tus manos o tu vehículo donde hacen falta.')}
+        <section class="card stack-tight" aria-labelledby="h-v-calls">
+          <h2 class="sec-title" id="h-v-calls">Ir a una minga o un reparto</h2>
+          <p>Limpiezas, manos que hacen falta y repartos de ayuda, con lugar y hora. Elige uno y di «Voy»: no necesitas cuenta ni dar tu nombre.</p>
+          <div class="btn-row"><a class="btn btn-primary" href="#/llamados">${icon('broom')} Ver llamados</a></div>
+        </section>
+        <section class="card stack-tight" aria-labelledby="h-v-moves">
+          <h2 class="sec-title" id="h-v-moves">Llevar ayuda de un lugar a otro</h2>
+          <p>Si tienes vehículo o tiempo para mover donaciones, crea tu perfil de voluntariado. Verás los traslados que buscan a alguien en tu zona y podrás tomarlos.</p>
           <p class="small muted">Para tomar traslados necesitas una cuenta: así las partes saben quién lleva su ayuda.</p>
-          <div class="btn-row"><a class="btn btn-primary" href="#/entrar?next=${encodeURIComponent('/voluntariado')}">Entrar o crear cuenta</a></div>
-        </div>`,
+          <div class="btn-row"><a class="btn btn-secondary" href="#/entrar?next=${encodeURIComponent('/voluntariado')}">Entrar o crear cuenta</a></div>
+        </section>`,
     );
     return;
   }
