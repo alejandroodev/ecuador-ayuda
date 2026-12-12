@@ -100,7 +100,7 @@ export async function voluntariadoView({ root }: ViewContext) {
             ? html`<ul class="rows">${items.map(
                 (d) => html`<li><a class="row-link compact" href="#/entrega/${d.id}"><span class="ico">${icon('truck')}</span>
                   <span class="row-main"><span class="row-title num">${d.code}</span><span class="row-sub">${d.donation_title} → ${d.need_title}</span>
-                  <span class="row-sub">Actualizada ${timeAgo(d.updated_at)}</span></span><span class="row-end">${deliveryStatusTag(d.status)}</span>${icon('chevron', 'chev')}</a></li>`,
+                  <span class="row-sub">Actualizada ${timeAgo(d.updated_at)}</span><span class="row-tags">${deliveryStatusTag(d.status)}</span></span>${icon('chevron', 'chev')}</a></li>`,
               )}</ul>`
             : html`<p class="pad muted small">Aún no tomaste traslados.</p>`,
         );

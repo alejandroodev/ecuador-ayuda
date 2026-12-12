@@ -48,10 +48,12 @@ import {
   qtyText,
   skeletonRows,
   staleTag,
+  todoCard,
   transportLabel,
   unitLabel,
   urgencyTag,
   verificationTag,
+  type Todo,
 } from '../components';
 import { choiceGroup, itemsEditor, optInt, photoPicker, readForm, selectOptions, showFormError, uploadPicked } from '../forms';
 import { links, manageUrl, pathKind, saveLink, type PubKind } from '../links';
@@ -135,6 +137,14 @@ export async function gestionarView({ root, params, query }: ViewContext) {
     const toRespond = m.commitments.filter((c) => c.status === 'propuesto' && c.proposed_by !== mySide);
     const coord = m.commitments.filter((c) => c.status === 'aceptado' || c.status === 'cumplido' || (c.status === 'propuesto' && c.proposed_by === mySide));
     const closed = m.commitments.filter((c) => c.status === 'rechazado' || c.status === 'cancelado');
+    // Lo que propuso la otra parte, agrupado por publicación: se responde todo junto.
+    const respondMap = new Map<string, Commitment[]>();
+    for (const c of toRespond) {
+      const k = otherOf(c);
+      if (!respondMap.has(k)) respondMap.set(k, []);
+      respondMap.get(k)!.push(c);
+    }
+    const respondGroups = [...respondMap.values()];
     const groups = new Map<string, Commitment[]>();
     for (const c of coord) {
       const k = otherOf(c);
@@ -148,6 +158,74 @@ export async function gestionarView({ root, params, query }: ViewContext) {
     const cmText = (c: Commitment) => `${qtyText(c.qty, c.unit)} de ${(isNeed ? c.need_item_label : c.donation_item_label).toLowerCase()}`;
     // Donación de bienes sin foto (p. ej. la subida falló por la señal): se pide agregarla.
     const missingPhoto = owner && !isNeed && open && state.config.photos && !p.photos.length && needsPhoto(p.items);
+    const askConfirm = owner && (p.stale || (open && Date.now() - Date.parse(p.confirmed_at) > 7 * 86_400_000));
+
+    // ---- Lo que te toca ahora: una lista corta, cada cosa con su botón ----
+    const todos: Todo[] = [];
+    if (canRespond && toRespond.length) {
+      const n = respondGroups.length;
+      todos.push({
+        ico: isNeed ? 'heart' : 'hand',
+        title: isNeed
+          ? n === 1 ? 'Un ofrecimiento espera tu respuesta' : `${n} ofrecimientos esperan tu respuesta`
+          : n === 1 ? 'Un pedido espera tu respuesta' : `${n} pedidos esperan tu respuesta`,
+        text: isNeed ? 'Acepta lo que te sirve. Puedes aceptar solo una parte.' : 'Acepta lo que puedas dar. Puedes aceptar solo una parte.',
+        action: html`<button class="btn btn-primary btn-sm" type="button" data-jump="h-resp">Responder</button>`,
+      });
+    }
+    const activeDel = m.deliveries.filter((d) => !['recibida', 'recibida_parcial', 'cancelada'].includes(d.status));
+    for (const [otherId, list] of groups) {
+      const pendingCm = list.some((c) => c.status === 'aceptado' && c.qty_delivered < c.qty);
+      const hasActive = activeDel.some((d) => (isNeed ? d.donation_id : d.need_id) === otherId);
+      if (canRespond && pendingCm && !hasActive) {
+        todos.push({
+          ico: 'truck',
+          title: `Programa la entrega con «${list[0].other_title}»`,
+          text: 'Pónganse de acuerdo (por mensajes o teléfono) y anota quién lo lleva, cuándo y dónde.',
+          action: html`<a class="btn btn-primary btn-sm" href="#/entrega/nueva?need=${isNeed ? id : otherId}&donation=${isNeed ? otherId : id}">Programar entrega</a>`,
+        });
+      }
+    }
+    for (const d of activeDel) {
+      const moving = d.status === 'despachada' || d.status === 'en_transito';
+      const href = `#/entrega/${d.id}`;
+      if (d.status === 'con_incidencia') {
+        todos.push({ ico: 'alert', title: `La entrega ${d.code} tiene una incidencia`, text: 'Revisa qué pasó y acuerden cómo seguir.', action: html`<a class="btn btn-secondary btn-sm" href="${href}">Ver entrega</a>` });
+      } else if (isNeed && moving) {
+        todos.push({ ico: 'box', title: `¿Llegó la entrega ${d.code}?`, text: 'Confirma lo que recibiste. Si llegó menos, escribe lo que llegó de verdad.', action: html`<a class="btn btn-primary btn-sm" href="${href}">Confirmar lo que llegó</a>` });
+      } else if (isNeed) {
+        todos.push({ ico: 'truck', title: `La entrega ${d.code} está coordinada`, text: 'Te avisamos cuando salga. Si ya te la entregaron, confírmalo en la entrega.', action: html`<a class="btn btn-secondary btn-sm" href="${href}">Ver entrega</a>` });
+      } else if (!moving) {
+        todos.push({ ico: 'truck', title: `Avisa cuando salga la entrega ${d.code}`, text: 'Así quien recibe sabe que va en camino.', action: html`<a class="btn btn-primary btn-sm" href="${href}">Ver entrega</a>` });
+      } else {
+        todos.push({ ico: 'route', title: `La entrega ${d.code} va en camino`, text: 'Quien recibe confirmará lo que llegó.', action: html`<a class="btn btn-secondary btn-sm" href="${href}">Ver entrega</a>` });
+      }
+    }
+    if (missingPhoto) {
+      todos.push({ ico: 'camera', title: 'Falta la foto de tu donación', text: 'Ayuda a que confíen en tu donación y a ver en qué estado está.', action: html`<button class="btn btn-primary btn-sm" type="button" data-goto-photos>Agregar foto</button>` });
+    }
+    if (askConfirm) {
+      todos.push({
+        ico: 'clock',
+        title: p.stale ? '¿Tu publicación sigue vigente?' : isNeed ? '¿Sigue haciendo falta?' : '¿Sigue disponible?',
+        text: `Confirmada ${timeAgo(p.confirmed_at)}. Sin confirmar en 15 días se marca como «¿Sigue vigente?».`,
+        action: html`<button class="btn ${p.stale ? 'btn-primary' : 'btn-secondary'} btn-sm" type="button" data-confirm>${icon('check')} Sí, sigue vigente</button>`,
+      });
+    }
+    const pubUrl = `${location.origin}/#/${path}/${id}`;
+    const idle = open
+      ? isNeed
+        ? {
+            title: 'Esperando ofrecimientos',
+            text: 'Te avisamos en la campana cuando alguien ofrezca ayuda. Compartir tu necesidad ayuda a que llegue antes.',
+            action: html`<a class="btn btn-wa btn-sm" href="${whatsappUrl(`Ayuda necesaria: ${p.title} (${placeOf(p)})\n${pubUrl}`)}" target="_blank" rel="noopener">${icon('whatsapp')} Compartir</a>`,
+          }
+        : {
+            title: 'Esperando pedidos',
+            text: 'Te avisamos cuando alguien la pida. También puedes ofrecerla tú a una necesidad de la lista de abajo.',
+            action: canRespond ? html`<button class="btn btn-secondary btn-sm" type="button" data-jump="h-match">Ver necesidades</button>` : undefined,
+          }
+      : { title: 'No hay nada pendiente', text: isNeed ? 'Esta necesidad ya no recibe ofrecimientos.' : 'Esta donación ya no recibe pedidos.' };
     // Fotos de lo ofrecido: una vez por publicación, en su primera fila.
     const photosShown = new Set<string>();
     const otherPhotos = (c: Commitment) => {
@@ -168,18 +246,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
           <p class="muted">${placeOf(p)} · Publicada ${timeAgo(p.created_at)} · <a href="#/${path}/${p.id}">Ver en público</a></p>
         </header>
 
-        ${owner && (p.stale || (open && Date.now() - Date.parse(p.confirmed_at) > 7 * 86_400_000))
-          ? html`<div class="card confirm-card ${p.stale ? 'is-stale' : ''}">
-              <div><b>${p.stale ? '¿Tu publicación sigue vigente?' : '¿Sigue haciendo falta?'}</b>
-                <p class="small muted">Confirmada ${timeAgo(p.confirmed_at)}. Las publicaciones sin confirmar en 15 días se marcan como «¿Sigue vigente?».</p></div>
-              <button class="btn ${p.stale ? 'btn-primary' : 'btn-secondary'} btn-sm" type="button" data-confirm>${icon('check')} Sí, sigue vigente</button>
-            </div>`
-          : ''}
-        ${missingPhoto
-          ? html`<div class="card notice-card" role="status"><b>Falta la foto de tu donación</b>
-              <p>Agrega al menos una foto de lo que donas: ayuda a que confíen en tu donación y a ver en qué estado está.</p>
-              <div><button class="btn btn-primary btn-sm" type="button" data-goto-photos>${icon('camera')} Agregar foto</button></div></div>`
-          : ''}
+        ${canRespond ? todoCard(todos, idle) : ''}
         ${lastVerification && (lastVerification.status === 'en_revision' || lastVerification.status === 'rechazada')
           ? html`<div class="card notice-card" role="status"><b>${lastVerification.status === 'rechazada' ? 'La verificación rechazó esta publicación' : 'El equipo de verificación pide más información'}</b>
               <p>${lastVerification.reason}</p>
@@ -199,32 +266,41 @@ export async function gestionarView({ root, params, query }: ViewContext) {
         <div class="cols">
           <div class="stack">
             <section class="card flush" aria-labelledby="h-resp">
-              <h2 class="sec-title" id="h-resp">${isNeed ? 'Ofrecimientos por responder' : 'Pedidos por responder'}${toRespond.length ? html`<span class="badge num">${toRespond.length}</span>` : ''}</h2>
+              <h2 class="sec-title" id="h-resp" tabindex="-1">${isNeed ? 'Ofrecimientos por responder' : 'Pedidos por responder'}${respondGroups.length ? html`<span class="badge num">${respondGroups.length}</span>` : ''}</h2>
               ${toRespond.length
-                ? html`<ul class="rows">${toRespond.map(
-                    (c) => html`<li class="cm-row" data-cm="${c.id}">
+                ? html`<ul class="rows">${respondGroups.map((list) => {
+                    const c0 = list[0];
+                    const other = otherOf(c0);
+                    const message = list.find((c) => c.message)?.message;
+                    return html`<li class="cm-group">
                       <div class="cm-main">
-                        <b>${cmText(c)}</b>
-                        <span class="row-sub">${isNeed ? 'De' : 'Para'} <a href="#/${otherPath}/${otherOf(c)}">${c.other_title}</a> · ${placeLabel(c.other_province, c.other_canton)} · ${timeAgo(c.created_at)}</span>
-                        ${c.other_verification === 'verificada' ? html`<span class="row-tags">${verificationTag('verificada')}</span>` : ''}
-                        ${c.message ? html`<p class="quote">${c.message}</p>` : ''}
-                        ${otherPhotos(c)}
+                        <span class="row-sub">${isNeed ? 'De' : 'Para'} <a href="#/${otherPath}/${other}">${c0.other_title}</a> · ${placeLabel(c0.other_province, c0.other_canton)} · ${timeAgo(c0.created_at)}</span>
+                        ${c0.other_verification === 'verificada' ? html`<span class="row-tags">${verificationTag('verificada')}</span>` : ''}
+                        ${message ? html`<p class="quote">${message}</p>` : ''}
+                        ${otherPhotos(c0)}
                       </div>
                       ${canRespond
-                        ? html`<form class="cm-actions" data-accept="${c.id}">
-                            <label class="qty-field"><span class="sr">Cantidad a aceptar</span>
-                              <input class="input num" name="qty" type="number" min="1" max="${c.qty}" step="1" value="${c.qty}" required /> <span>${unitLabel(c.unit)}</span></label>
-                            <button class="btn btn-primary btn-sm" type="submit">${icon('check')} Aceptar</button>
-                            <button class="btn btn-secondary btn-sm" type="button" data-reject="${c.id}">Rechazar</button>
+                        ? html`<form class="cm-accept" data-accept-group="${other}">
+                            ${list.map(
+                              (c) => html`<label class="offer-line"><span><b>${isNeed ? c.need_item_label : c.donation_item_label}</b>
+                                  <span class="row-sub">${isNeed ? 'Ofrece' : 'Pide'} ${qtyText(c.qty, c.unit)}</span></span>
+                                <span class="qty-field"><input class="input num" type="number" inputmode="numeric" min="0" max="${c.qty}" step="1" value="${c.qty}" data-cm="${c.id}" aria-label="Cantidad que aceptas de ${isNeed ? c.need_item_label : c.donation_item_label}" /> <span>${unitLabel(c.unit)}</span></span></label>`,
+                            )}
+                            ${list.length > 1 || c0.qty > 1 ? html`<p class="hint">Si solo aceptas una parte, cambia la cantidad. Lo que dejes en 0 se rechaza.</p>` : ''}
+                            <div class="btn-row">
+                              <button class="btn btn-primary btn-sm" type="submit">${icon('check')} Aceptar</button>
+                              <button class="btn btn-secondary btn-sm" type="button" data-reject-group="${other}">${list.length > 1 ? 'Rechazar todo' : 'Rechazar'}</button>
+                            </div>
                           </form>`
-                        : ''}
-                    </li>`,
-                  )}</ul>`
+                        : html`<ul class="plain cm-list">${list.map((c) => html`<li>${cmText(c)}</li>`)}</ul>`}
+                    </li>`;
+                  })}</ul>`
                 : html`<p class="pad muted">${isNeed ? 'No hay ofrecimientos nuevos. Te avisaremos cuando alguien ofrezca ayuda.' : 'No hay pedidos nuevos.'}</p>`}
             </section>
 
             <section class="card flush" aria-labelledby="h-coord">
-              <h2 class="sec-title" id="h-coord">Coordinación</h2>
+              <h2 class="sec-title" id="h-coord">Acuerdos</h2>
+              ${groups.size ? html`<p class="pad-x small muted">Lo que ya aceptaron las dos partes. Desde aquí programan la entrega y se escriben.</p>` : ''}
               ${groups.size
                 ? html`<div class="groups">${[...groups.entries()].map(([otherId, list]) => {
                     const first = list[0];
@@ -254,7 +330,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
                       <div data-contact-box="${otherId}"></div>
                     </div>`;
                   })}</div>`
-                : html`<p class="pad muted">${isNeed ? 'Cuando aceptes un ofrecimiento aparecerá aquí para coordinar la entrega.' : 'Cuando acepten tu donación aparecerá aquí para coordinar la entrega.'}</p>`}
+                : html`<p class="pad muted">${isNeed ? 'Cuando aceptes un ofrecimiento aparecerá aquí.' : 'Cuando aceptes un pedido, o acepten lo que ofreciste, aparecerá aquí.'}</p>`}
               ${closed.length
                 ? html`<details class="pad closed-list"><summary class="small">Rechazados o cancelados (${closed.length})</summary>
                     <ul class="plain small">${closed.map((c) => html`<li>${cmText(c)} · ${c.other_title} · ${commitmentTag(c.status)}${c.reason ? html` <span class="muted">— ${c.reason}</span>` : ''}</li>`)}</ul></details>`
@@ -269,10 +345,11 @@ export async function gestionarView({ root, params, query }: ViewContext) {
                       <span class="ico">${icon('truck')}</span>
                       <span class="row-main"><span class="row-title num">${d.code}</span>
                         <span class="row-sub">${isNeed ? 'De' : 'Para'} ${d.other_title ?? ''} · ${transportLabel(d.transport_mode)}</span>
-                        <span class="row-sub">${d.received_at ? `Recibida ${timeAgo(d.received_at)}` : d.planned_at ? `Prevista: ${fmtDateTime(d.planned_at)}` : `Creada ${timeAgo(d.created_at)}`}</span></span>
-                      <span class="row-end">${deliveryStatusTag(d.status)}</span>${icon('chevron', 'chev')}</a></li>`,
+                        <span class="row-sub">${d.received_at ? `Recibida ${timeAgo(d.received_at)}` : d.planned_at ? `Prevista: ${fmtDateTime(d.planned_at)}` : `Creada ${timeAgo(d.created_at)}`}</span>
+                        <span class="row-tags">${deliveryStatusTag(d.status)}</span></span>
+                      ${icon('chevron', 'chev')}</a></li>`,
                   )}</ul>`
-                : html`<p class="pad muted">Aún no hay entregas. Prográmalas desde «Coordinación» cuando haya compromisos aceptados.</p>`}
+                : html`<p class="pad muted">Aún no hay entregas. Cuando haya un acuerdo, prográmala desde «Acuerdos».</p>`}
             </section>
 
             <section class="card" aria-labelledby="h-items">
@@ -300,7 +377,7 @@ export async function gestionarView({ root, params, query }: ViewContext) {
 
             ${open && canRespond
               ? html`<section class="card flush" aria-labelledby="h-match">
-                  <h2 class="sec-title" id="h-match">${isNeed ? 'Donaciones que te pueden servir' : 'Necesidades que puedes cubrir'}</h2>
+                  <h2 class="sec-title" id="h-match" tabindex="-1">${isNeed ? 'Donaciones que te pueden servir' : 'Necesidades que puedes cubrir'}</h2>
                   <p class="pad-x small muted">${isNeed ? 'Pide lo que te sirva; quien dona decide si acepta.' : 'Ofrece lo que tengas; quien lo necesita decide si acepta.'}</p>
                   <div data-matches></div>
                 </section>`
@@ -394,15 +471,49 @@ export async function gestionarView({ root, params, query }: ViewContext) {
       bindCopy(root),
       on(root, 'click', '[data-confirm]', (_e, btn) => void act(btn, () => api.post(`${api0}/${id}/confirm`), 'Gracias por confirmar.')),
       on(root, 'click', '[data-claim]', (_e, btn) => void act(btn, () => api.post('/auth/claim'), 'Publicación vinculada a tu cuenta.')),
-      on<SubmitEvent>(root, 'submit', '[data-accept]', (e, form) => {
+      on<SubmitEvent>(root, 'submit', '[data-accept-group]', (e, form) => {
         e.preventDefault();
-        const qty = Number(readForm(form as HTMLFormElement).qty);
-        void act($('button[type=submit]', form), () => api.post(`/commitments/${form.dataset.accept}/accept`, { qty }), 'Aceptado. Ahora coordinen la entrega.');
+        const lines = $$<HTMLInputElement>('input[data-cm]', form).map((i) => ({ id: i.dataset.cm!, qty: Math.floor(Number(i.value)), max: Number(i.max) }));
+        const bad = lines.find((l) => !Number.isFinite(l.qty) || l.qty < 0 || l.qty > l.max);
+        if (bad) {
+          toast(`Escribe una cantidad entre 0 y ${bad.max}.`, 'error');
+          return;
+        }
+        if (!lines.some((l) => l.qty > 0)) {
+          toast('Para no aceptar nada, toca «Rechazar».', 'error');
+          return;
+        }
+        const btn = $<HTMLButtonElement>('button[type=submit]', form);
+        busy(btn);
+        void (async () => {
+          const rejected = lines.filter((l) => l.qty === 0).length;
+          try {
+            // Una por una: si falla la señal a la mitad, lo ya respondido queda hecho y el resto sigue pendiente.
+            for (const l of lines) {
+              if (l.qty > 0) await api.post(`/commitments/${l.id}/accept`, { qty: l.qty });
+              else await api.post(`/commitments/${l.id}/reject`, {});
+            }
+            toast(rejected ? `Aceptaste ${lines.length - rejected} y rechazaste ${rejected}. Ahora programen la entrega.` : 'Aceptado. Ahora programen la entrega.');
+            invalidate('stats:');
+          } catch (err) {
+            toast(`${(err as Error).message} Lo que ya se respondió quedó guardado; revisa lo que falta.`, 'error', 7000);
+          } finally {
+            // Se recarga siempre: así solo quedan a la vista las líneas que siguen sin responder.
+            await load();
+          }
+        })();
       }),
-      on(root, 'click', '[data-reject]', async (_e, btn) => {
-        const reason = await askDialog({ title: 'Rechazar', text: 'Le avisaremos a la otra parte.', field: 'Motivo (opcional)', confirm: 'Rechazar' });
+      on(root, 'click', '[data-reject-group]', async (_e, btn) => {
+        const ids = $$<HTMLInputElement>('input[data-cm]', btn.closest('form')!).map((i) => i.dataset.cm!);
+        const reason = await askDialog({ title: ids.length > 1 ? 'Rechazar todo' : 'Rechazar', text: 'Le avisaremos a la otra parte.', field: 'Motivo (opcional)', confirm: 'Rechazar' });
         if (reason === null) return;
-        void act(btn, () => api.post(`/commitments/${btn.dataset.reject}/reject`, { reason: reason || undefined }), 'Rechazado.');
+        void act(
+          btn,
+          async () => {
+            for (const id of ids) await api.post(`/commitments/${id}/reject`, { reason: reason || undefined });
+          },
+          'Rechazado.',
+        );
       }),
       on(root, 'click', '[data-cancel]', async (_e, btn) => {
         const reason = await askDialog({
@@ -544,6 +655,11 @@ export async function gestionarView({ root, params, query }: ViewContext) {
         void act(btn, () => api.del(`/files/${btn.dataset.photoDel}`), 'Foto quitada.');
       }),
       on(root, 'click', '[data-goto-photos]', () => picker?.focus()),
+      on(root, 'click', '[data-jump]', (_e, btn) => {
+        const target = document.getElementById(btn.dataset.jump!);
+        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target?.focus({ preventScroll: true });
+      }),
       on(root, 'click', '[data-photo-upload]', async (_e, btn) => {
         if (!picker || !(await uploadPicked(picker, kind, id, btn as HTMLButtonElement))) return;
         toast('Fotos subidas.');

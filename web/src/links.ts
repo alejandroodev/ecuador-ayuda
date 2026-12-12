@@ -29,6 +29,8 @@ export function links(): ManageLink[] {
 export function saveLink(link: Omit<ManageLink, 'at'>) {
   const rest = links().filter((l) => l.id !== link.id);
   localStorage.setItem(KEY, JSON.stringify([{ ...link, at: Date.now() }, ...rest].slice(0, MAX)));
+  // La campana y "Mi espacio" aparecen en cuanto hay algo que gestionar en este teléfono.
+  window.dispatchEvent(new Event('ea:links'));
 }
 
 export function forgetLink(id: string) {

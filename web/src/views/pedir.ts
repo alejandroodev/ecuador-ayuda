@@ -1,8 +1,8 @@
 // "Pedir para mi necesidad": quien gestiona una necesidad pide productos de una donación.
-import { $, $$, busy, html, listen, mount } from '../dom';
+import { $, $$, busy, html, listen, mount, toast } from '../dom';
 import { icon } from '../icons';
 import { api, ApiError, type MyPub, type PubDetail } from '../api';
-import { backLink, errorBox, placeOf, skeletonRows, unitLabel } from '../components';
+import { backLink, errorBox, pageHead, placeOf, skeletonRows, unitLabel } from '../components';
 import { readForm, selectOptions, showFormError } from '../forms';
 import { navigate, type ViewContext } from '../router';
 
@@ -22,7 +22,7 @@ export async function pedirView({ root, params }: ViewContext) {
   document.title = `Pedir: ${donation.title} · Ecuador Ayuda`;
   const free = donation.items.filter((it) => (it.qty_free ?? 0) > 0);
   const head = html`${backLink(`#/donacion/${id}`, 'Volver a la donación')}
-    <header class="detail-head"><p class="eyebrow">Pedir para mi necesidad</p><h1>${donation.title}</h1><p class="muted">${placeOf(donation)}</p></header>`;
+    ${pageHead('Pedir esta donación', html`«${donation.title}» · ${placeOf(donation)}`)}`;
 
   if (donation.viewer.owner) {
     mount(root, html`${head}<div class="card"><p>Esta donación es tuya. Gestiónala desde <a href="#/gestionar/donacion/${id}">Gestionar</a>.</p></div>`);
@@ -48,7 +48,8 @@ export async function pedirView({ root, params }: ViewContext) {
   mount(
     root,
     html`${head}
-      <form class="card form" data-request novalidate>
+      <form class="card form form-page" data-request novalidate>
+        <p class="muted">Quien dona verá tu pedido y decidirá si lo acepta. Después coordinan la entrega.</p>
         <div class="field"><label for="r-need">¿Para cuál de tus necesidades?</label>
           <select class="select" id="r-need" name="need_id" required>${selectOptions(
             needs.map((n) => ({ value: n.id, label: `${n.title} (${placeOf(n)})` })),
@@ -56,7 +57,7 @@ export async function pedirView({ root, params }: ViewContext) {
             needs.length === 1 ? undefined : 'Elige la necesidad',
           )}</select></div>
         <fieldset class="stack-tight">
-          <legend class="sec-title">¿Cuánto pides?</legend>
+          <legend class="group-title">¿Cuánto pides?</legend>
           <p class="hint">Pide solo lo que te hace falta. Si un producto no está en tu necesidad, se agrega.</p>
           ${free.map(
             (it) => html`<label class="offer-line">
@@ -65,9 +66,12 @@ export async function pedirView({ root, params }: ViewContext) {
             </label>`,
           )}
         </fieldset>
-        <div class="field"><label for="r-msg">Mensaje para quien dona <span class="hint">(opcional)</span></label>
-          <textarea class="textarea" id="r-msg" name="message" maxlength="500" placeholder="Ej.: Somos 12 familias en el albergue de la escuela; podemos retirarlo."></textarea></div>
-        <div class="btn-row"><button class="btn btn-primary" type="submit">${icon('hand')} Enviar pedido</button></div>
+        <details class="more">
+          <summary>Agregar un mensaje <span class="hint">(opcional)</span></summary>
+          <div class="field"><label for="r-msg">Mensaje para quien dona</label>
+            <textarea class="textarea" id="r-msg" name="message" maxlength="500" placeholder="Ej.: Somos 12 familias en el albergue de la escuela; podemos retirarlo."></textarea></div>
+        </details>
+        <div class="btn-row"><button class="btn btn-primary btn-block-sm" type="submit">${icon('hand')} Enviar pedido</button></div>
       </form>`,
   );
 
@@ -91,6 +95,7 @@ export async function pedirView({ root, params }: ViewContext) {
     busy(btn);
     try {
       await api.post('/commitments/request', { need_id: v.need_id, donation_id: id, lines, message: v.message || undefined });
+      toast('Pedido enviado. Te avisamos cuando quien dona responda.');
       navigate(`/gestionar/necesidad/${v.need_id}`);
     } catch (err) {
       busy(btn, false);

@@ -19,7 +19,7 @@ import {
 } from '../../src/shared/constants';
 import { placeLabel } from '../../src/shared/territory';
 import { formatDistance } from '../../src/shared/geo';
-import { $, busy, fmtNum, html, mount, on, timeAgo, toast, whatsappUrl, copyText, type Html } from './dom';
+import { $, busy, fmtNum, html, mount, on, raw, timeAgo, toast, whatsappUrl, copyText, type Html } from './dom';
 import { icon, CATEGORY_ICON } from './icons';
 import { api, ApiError, type Catalog, type Pub, type PubItem, type Publisher, type Stats } from './api';
 import { honeypot, readForm } from './forms';
@@ -144,6 +144,69 @@ export function pubRow(p: Pub): Html {
     ${p.distance_km !== null && p.distance_km !== undefined ? html`<span class="row-end num">${distanceText(p.distance_km)}</span>` : ''}
     ${icon('chevron', 'chev')}
   </a></li>`;
+}
+
+// ---------- Cómo funciona y qué sigue ----------
+type Flow = 'any' | 'need' | 'donation' | 'offer';
+const FLOW: Record<Flow, [string, string][]> = {
+  any: [
+    ['Publicas', 'Lo que falta o lo que puedes dar, con cantidades.'],
+    ['Se ponen de acuerdo', 'Quien necesita acepta lo que le sirve.'],
+    ['Coordinan la entrega', 'Quién lo lleva, cuándo y dónde.'],
+    ['Quien recibe confirma', 'Cuenta lo que llegó. Lo que falte sigue pendiente.'],
+  ],
+  need: [
+    ['Publicas lo que falta', 'Con cantidades y qué tan urgente es.'],
+    ['Aceptas lo que te sirve', 'Te avisamos cuando alguien ofrezca ayuda.'],
+    ['Coordinan la entrega', 'Quién lo lleva, cuándo y dónde.'],
+    ['Confirmas lo que llegó', 'Si llega menos, lo que falta sigue pendiente.'],
+  ],
+  donation: [
+    ['Publicas lo que donas', 'Con cantidades y una foto.'],
+    ['Aceptas pedidos', 'Te avisamos cuando alguien lo pida. También puedes ofrecerlo a una necesidad.'],
+    ['Coordinan la entrega', 'Quién lo lleva, cuándo y dónde. Avisas cuando sale.'],
+    ['Quien recibe confirma', 'Cuenta lo que llegó y la entrega se cierra.'],
+  ],
+  offer: [
+    ['Ofreces lo que puedes dar', 'Eliges qué y cuánto.'],
+    ['Quien publicó acepta', 'Te avisamos cuando responda.'],
+    ['Coordinan la entrega', 'Quién lo lleva, cuándo y dónde.'],
+    ['Quien recibe confirma', 'Cuenta lo que llegó y la entrega se cierra.'],
+  ],
+};
+
+/** El camino de la ayuda en cuatro pasos; `done` marca cuántos ya se cumplieron. */
+export function processSteps(flow: Flow, done = 0): Html {
+  return html`<ol class="process">${FLOW[flow].map(([title, text], i) => {
+    const state = i < done ? 'done' : i === done && done > 0 ? 'current' : '';
+    return html`<li class="${state}" ${state === 'current' ? raw('aria-current="step"') : ''}>
+      <span class="process-dot" aria-hidden="true">${i < done ? icon('check') : String(i + 1)}</span>
+      <span class="process-text"><b>${title}</b><span>${text}</span>${i < done ? html`<span class="sr"> (hecho)</span>` : ''}</span>
+    </li>`;
+  })}</ol>`;
+}
+
+export interface Todo {
+  ico: string;
+  title: string;
+  text?: string;
+  action?: Html;
+}
+
+/** "Lo que te toca ahora": las tareas pendientes, cada una con su botón. */
+export function todoCard(todos: Todo[], idle: { title: string; text: string; action?: Html }): Html {
+  return html`<section class="card next-card" aria-labelledby="h-next">
+    <h2 class="sec-title" id="h-next">Lo que te toca ahora</h2>
+    ${todos.length
+      ? html`<ul class="todo-list">${todos.map(
+          (t) => html`<li class="todo"><span class="todo-ico">${icon(t.ico)}</span>
+            <span class="todo-main"><b>${t.title}</b>${t.text ? html`<span>${t.text}</span>` : ''}</span>
+            ${t.action ? html`<span class="todo-act">${t.action}</span>` : ''}</li>`,
+        )}</ul>`
+      : html`<div class="todo idle"><span class="todo-ico">${icon('clock')}</span>
+          <span class="todo-main"><b>${idle.title}</b><span>${idle.text}</span></span>
+          ${idle.action ? html`<span class="todo-act">${idle.action}</span>` : ''}</div>`}
+  </section>`;
 }
 
 // ---------- Estados ----------

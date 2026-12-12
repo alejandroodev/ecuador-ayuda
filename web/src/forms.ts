@@ -53,9 +53,10 @@ export function choiceGroup(
   options: { value: string; label: string; icon?: Html }[],
   selected?: string,
   required = true,
+  legendClass = '',
 ): Html {
   return html`<fieldset>
-    <legend>${legend}</legend>
+    <legend class="${legendClass}">${legend}</legend>
     <div class="choices">${options.map(
       (o) => html`<label class="choice"><input type="radio" name="${name}" value="${o.value}" ${selected === o.value ? 'checked' : ''} ${
         required ? 'required' : ''
@@ -120,6 +121,11 @@ export function contactFields(d: { contact_name?: string; contact_phone?: string
     <p class="privacy">${icon('lock')}<span>Tu nombre, teléfono y dirección nunca son públicos. Solo los ve el equipo de verificación y, si marcas la casilla, la otra parte cuando hay un compromiso aceptado.</span></p>`;
 }
 
+/** Casilla para guardar lugar y contacto en el teléfono (marcada salvo que la persona la haya desmarcado antes). */
+export const rememberField = (checked: boolean): Html =>
+  html`<label class="check"><input type="checkbox" name="remember" ${checked ? 'checked' : ''} />
+    <span>Recordar mi lugar y contacto en este teléfono para publicar más rápido la próxima vez</span></label>`;
+
 export const consentField = (): Html =>
   html`<label class="check"><input type="checkbox" name="consent" required />
     <span>Acepto el <a href="#/privacidad" target="_blank" rel="noopener">aviso de privacidad</a> y confirmo que la información es real.</span></label>`;
@@ -135,6 +141,8 @@ export interface ItemDraft {
 }
 
 const OTHER = '__otro';
+/** Categorías en las que tiene sentido pedir la fecha de caducidad. */
+const PERISHABLE = ['alimentacion', 'salud'];
 
 function productSelect(cat: Catalog, selected: string | null | undefined): Html {
   return html`<option value="">Elige un producto</option>
@@ -142,10 +150,18 @@ function productSelect(cat: Catalog, selected: string | null | undefined): Html 
       const prods = cat.products.filter((p) => p.category === c);
       if (!prods.length) return '';
       return html`<optgroup label="${CATEGORY_LABELS[c]}">${prods.map(
-        (p) => html`<option value="${p.id}" data-unit="${p.default_unit}" ${p.id === selected ? 'selected' : ''}>${p.name}</option>`,
+        (p) => html`<option value="${p.id}" data-unit="${p.default_unit}" data-cat="${p.category}" ${p.id === selected ? 'selected' : ''}>${p.name}</option>`,
       )}</optgroup>`;
     })}
     <option value="${OTHER}" ${selected === OTHER ? 'selected' : ''}>Otro producto (escríbelo)…</option>`;
+}
+
+/** Categoría del producto elegido en una fila (del catálogo o la que se escribió a mano). */
+function rowCategory(li: Element): string {
+  const sel = li.querySelector<HTMLSelectElement>('select[name=product]');
+  if (!sel?.value) return '';
+  if (sel.value === OTHER) return li.querySelector<HTMLSelectElement>('select[name=category]')?.value ?? '';
+  return sel.selectedOptions[0]?.dataset.cat ?? '';
 }
 
 const unitOptions = (selected?: string) =>
@@ -157,6 +173,7 @@ const unitOptions = (selected?: string) =>
 function itemRow(cat: Catalog, kind: 'need' | 'donation', n: number, it?: Partial<ItemDraft>): Html {
   const other = it && !it.product_id && it.label;
   const sel = other ? OTHER : (it?.product_id ?? '');
+  const category = other ? it?.category : cat.products.find((p) => p.id === it?.product_id)?.category;
   return html`<li class="item-edit" data-item>
     <div class="item-edit-head"><b>Producto ${n}</b>
       <button class="btn btn-ghost btn-sm" type="button" data-item-remove aria-label="Quitar el producto ${n}">${icon('trash')} Quitar</button></div>
@@ -168,12 +185,12 @@ function itemRow(cat: Catalog, kind: 'need' | 'donation', n: number, it?: Partia
         it?.category ?? 'otros',
       )}</select></label></div>
     </div>
-    <div class="two">
+    <div class="qty-unit">
       <div class="field"><label>Cantidad<input class="input num" name="qty" type="number" inputmode="numeric" min="1" max="1000000" step="1" required value="${it?.qty ?? ''}" /></label></div>
       <div class="field"><label>Unidad<select class="select" name="unit">${unitOptions(it?.unit)}</select></label></div>
     </div>
     ${kind === 'donation'
-      ? html`<div class="field"><label>Fecha de caducidad <span class="hint">(si aplica: alimentos, medicinas)</span>
+      ? html`<div class="field" data-expiry ${category && PERISHABLE.includes(category) ? '' : 'hidden'}><label><span>Fecha de caducidad <span class="hint">(opcional)</span></span>
           <input class="input" name="expires_at" type="date" value="${isoToDate(it?.expires_at)}" /></label></div>`
       : ''}
   </li>`;
@@ -183,7 +200,13 @@ function itemRow(cat: Catalog, kind: 'need' | 'donation', n: number, it?: Partia
  * Editor de productos: catálogo por categoría, o "otro" escrito a mano; cantidad y unidad.
  * read() devuelve los productos o un mensaje de error.
  */
-export function itemsEditor(container: HTMLElement, cat: Catalog, kind: 'need' | 'donation', initial: Partial<ItemDraft>[] = [{}]) {
+export function itemsEditor(
+  container: HTMLElement,
+  cat: Catalog,
+  kind: 'need' | 'donation',
+  initial: Partial<ItemDraft>[] = [{}],
+  onChange?: () => void,
+) {
   mount(
     container,
     html`<ol class="items-edit" data-items>${initial.map((it, i) => itemRow(cat, kind, i + 1, it))}</ol>
@@ -206,10 +229,12 @@ export function itemsEditor(container: HTMLElement, cat: Catalog, kind: 'need' |
       list.insertAdjacentHTML('beforeend', itemRow(cat, kind, $$('[data-item]', list).length + 1).__html);
       renumber();
       $<HTMLSelectElement>('[data-item]:last-child select[name=product]', list)?.focus();
+      onChange?.();
     }),
     on(container, 'click', '[data-item-remove]', (_e, btn) => {
       btn.closest('[data-item]')?.remove();
       renumber();
+      onChange?.();
     }),
     on(container, 'change', 'select[name=product]', (_e, sel) => {
       const s = sel as HTMLSelectElement;
@@ -219,6 +244,13 @@ export function itemsEditor(container: HTMLElement, cat: Catalog, kind: 'need' |
       ($<HTMLInputElement>('input[name=label]', li)!).required = isOther;
       const unit = s.selectedOptions[0]?.dataset.unit;
       if (unit) $<HTMLSelectElement>('select[name=unit]', li)!.value = unit;
+    }),
+    // La caducidad solo se pide para alimentos y medicinas; la unidad decide si hace falta foto.
+    on(container, 'change', 'select', (_e, sel) => {
+      const li = sel.closest('[data-item]');
+      const expiry = li ? $('[data-expiry]', li) : null;
+      if (li && expiry) expiry.hidden = !PERISHABLE.includes(rowCategory(li));
+      onChange?.();
     }),
   ];
 
@@ -231,7 +263,8 @@ export function itemsEditor(container: HTMLElement, cat: Catalog, kind: 'need' |
       const unit = $<HTMLSelectElement>('select[name=unit]', li)!.value;
       if (!product) return `Elige el producto ${i + 1}.`;
       if (!Number.isInteger(qty) || qty < 1) return `Escribe la cantidad del producto ${i + 1} (número entero, mínimo 1).`;
-      const expires = $<HTMLInputElement>('input[name=expires_at]', li)?.value ?? '';
+      const expiryField = $('[data-expiry]', li);
+      const expires = expiryField && !expiryField.hidden ? ($<HTMLInputElement>('input[name=expires_at]', li)?.value ?? '') : '';
       const base = { unit, qty, expires_at: expires ? localToIso(expires) : null };
       if (product === OTHER) {
         const label = $<HTMLInputElement>('input[name=label]', li)!.value.trim();

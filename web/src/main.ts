@@ -124,6 +124,10 @@ window.addEventListener('hashchange', () => {
   renderAccount();
   renderBell();
 });
+window.addEventListener('ea:links', () => {
+  renderAccount();
+  renderBell();
+});
 document.addEventListener('visibilitychange', () => void pollUnread());
 setInterval(() => void pollUnread(), 60_000);
 

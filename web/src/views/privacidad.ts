@@ -23,6 +23,9 @@ export function privacidadView({ root }: ViewContext) {
         <h2>Fotos</h2>
         <p>Las fotos se reducen en tu teléfono antes de enviarse y se les quitan los datos ocultos (como la ubicación GPS). Evita fotos con caras, documentos o placas de vehículos, sobre todo de niñas, niños y adolescentes.</p>
 
+        <h2>Lo que se guarda en tu teléfono</h2>
+        <p>Para que la siguiente publicación sea más rápida, tu teléfono recuerda el lugar y el contacto de la última (provincia, cantón, barrio, dirección, nombre y teléfono). Se quedan en el teléfono: no se publican ni se comparten. Si usas un teléfono prestado o compartido, desmarca «Recordar mi lugar y contacto en este teléfono» al publicar y se borran. Los enlaces de gestión de lo que publicas sin cuenta también se guardan en el teléfono.</p>
+
         <h2>Base legal</h2>
         <p>Tratamos tus datos con tu consentimiento, que das al marcar la casilla del formulario, y para proteger intereses vitales de personas afectadas por una emergencia.</p>
 

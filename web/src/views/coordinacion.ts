@@ -367,8 +367,9 @@ function drawDeliveries(box: HTMLElement) {
                 (d) => html`<li><a class="row-link compact" href="#/entrega/${d.id}"><span class="ico">${icon('truck')}</span>
                   <span class="row-main"><span class="row-title num">${d.code}</span>
                     <span class="row-sub">${d.donation_title} (${placeLabel(d.donation_province, d.donation_canton)}) → ${d.need_title} (${placeLabel(d.need_province, d.need_canton)})</span>
-                    <span class="row-sub">${timeAgo(d.updated_at)}${d.needs_volunteer && !d.transporter_user_id ? ' · busca voluntario' : ''}</span></span>
-                  <span class="row-end">${deliveryStatusTag(d.status)}</span>${icon('chevron', 'chev')}</a></li>`,
+                    <span class="row-sub">${timeAgo(d.updated_at)}${d.needs_volunteer && !d.transporter_user_id ? ' · busca voluntario' : ''}</span>
+                    <span class="row-tags">${deliveryStatusTag(d.status)}</span></span>
+                  ${icon('chevron', 'chev')}</a></li>`,
               )}</ul></div>`
             : emptyState('truck', 'Sin entregas', 'No hay entregas con ese estado.'),
         ),

@@ -186,7 +186,6 @@ main { max-width: 1120px; margin: 0 auto; padding: 16px var(--pad) 24px; outline
 .detail-head { display: grid; gap: 6px; }
 .detail-head h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .detail-head .row-tags { margin-top: 0; }
-.eyebrow { font-size: 13px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.04em; }
 .sec-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sec-title a { font-size: 14px; font-weight: 600; text-decoration: none; }
 .sec-title svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -292,6 +291,45 @@ a.row-title:hover { text-decoration: underline; }
 .action.primary { background: var(--accent); color: #fff; }
 .action.primary > svg { stroke: #fff; }
 .action.primary span { color: #eff6ff; }
+.actions-2, .actions.actions-2 { grid-template-columns: 1fr 1fr; }
+
+/* Cómo funciona: el camino de la ayuda en cuatro pasos (mismo lenguaje que la línea de tiempo). */
+.process { display: grid; }
+.process li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 16px; position: relative; }
+.process li:last-child { padding-bottom: 0; }
+.process li::after { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--line); }
+.process li:last-child::after { display: none; }
+.process-dot {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface);
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+.process-dot svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 3; }
+.process-text { display: grid; gap: 1px; padding-top: 3px; }
+.process-text b { font-size: 15px; line-height: 1.3; }
+.process-text > span { font-size: 14px; color: var(--ink-3); }
+.process li.done .process-dot { background: var(--accent); border-color: var(--accent); }
+.process li.done::after { background: var(--accent); }
+.process li.done .process-text b { color: var(--ink-2); }
+.process li.current .process-dot { border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* Lo que te toca ahora: tareas con su botón. */
+.next-card { display: grid; gap: 4px; }
+.next-card > .sec-title { margin-bottom: 4px; }
+.todo-list { display: grid; }
+.todo { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.todo-list > .todo:first-child, .todo.idle { border-top: 0; padding-top: 4px; }
+.todo-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); grid-row: span 2; align-self: start; }
+.todo.idle .todo-ico { background: var(--surface-2); color: var(--ink-3); }
+.todo-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.todo-main { display: grid; gap: 2px; min-width: 0; }
+.todo-main b { line-height: 1.3; overflow-wrap: anywhere; }
+.todo-main > span { font-size: 14px; color: var(--ink-3); }
+.todo-act { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (min-width: 600px) {
+  .todo { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .todo-ico { grid-row: auto; align-self: center; }
+  .todo-act { grid-column: 3; margin-top: 0; justify-content: flex-end; }
+}
 
 /* Resumen del inicio */
 .facts-list { display: grid; }
@@ -328,21 +366,27 @@ a.row-title:hover { text-decoration: underline; }
 .add-items > summary::-webkit-details-marker { display: none; }
 .add-items[open] > summary { margin-bottom: 12px; }
 .qty-field { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 14px; }
-.qty-field .input { width: 110px; min-height: 44px; text-align: right; }
+.qty-field .input { width: 96px; min-height: 44px; text-align: right; }
+.offer-line .qty-field > span { min-width: 4.5em; }
 
 /* Editor de productos (publicar) */
 .items-edit { display: grid; gap: 12px; margin-bottom: 12px; }
 .item-edit { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
 .item-edit-head { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
 .item-edit .field label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+/* Cantidad y unidad siempre en la misma fila: se leen juntas ("20 litros"). */
+.qty-unit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; }
 
 /* Ofrecer / pedir / recibir cantidades por producto */
-.offer-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+/* Producto a la izquierda, cantidad a la derecha, siempre en la misma columna para que se lean de un vistazo. */
+.offer-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 fieldset > .offer-line:first-of-type, .offer-line:first-child { border-top: 0; }
 .offer-line > span:first-child { display: grid; min-width: 0; }
 
 /* ---------- Formularios ---------- */
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* Formularios de una sola tarea: una columna de lectura cómoda también en escritorio. */
+.form-page { width: 100%; max-width: 720px; }
 .field { display: grid; gap: 6px; min-width: 0; }
 .field > label, .field > .label, fieldset > legend { font-weight: 600; font-size: 15px; }
 .label { font-weight: 600; font-size: 14px; }
@@ -398,8 +442,41 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width:
 .step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .step-title { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; display: grid; gap: 2px; padding: 0; outline: none; }
 .step-title .small { font-size: 13px; font-weight: 600; }
-.wizard-nav { display: flex; gap: 8px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 16px; }
+/* Atrás / Siguiente siempre a mano: la barra queda pegada abajo mientras el paso es más alto que la pantalla. */
+.wizard-nav {
+  position: sticky; bottom: calc(61px + env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; gap: 8px; justify-content: space-between; margin: 0 -16px -16px; padding: 12px 16px;
+  background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius);
+}
 .wizard-nav [data-next], .wizard-nav [data-submit] { margin-left: auto; }
+.wizard-nav .btn { min-width: 0; }
+@media (min-width: 960px) { .wizard-nav { bottom: 0; } }
+body:has(.wizard-nav) .toasts { bottom: calc(144px + env(safe-area-inset-bottom)); }
+@media (min-width: 960px) { body:has(.wizard-nav) .toasts { bottom: 88px; } }
+
+/* Resumen antes de publicar: cada dato con su "Cambiar". */
+.review-list { display: grid; border: 1px solid var(--line); border-radius: 12px; }
+.review-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 10px 6px 10px 14px; border-top: 1px solid var(--line); }
+.review-row:first-child { border-top: 0; }
+.review-row dt { font-size: 13px; color: var(--ink-3); grid-column: 1; }
+.review-row dd { margin: 0; grid-column: 1; font-weight: 600; overflow-wrap: anywhere; }
+.review-row .btn { grid-column: 2; grid-row: 1 / span 2; }
+.review-line { display: block; }
+.review-line.muted { font-weight: 400; font-size: 14px; }
+
+/* Grupos dentro de un formulario largo: un título por grupo, más visible que las etiquetas. */
+fieldset > legend.group-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 2px; }
+.group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.group-head .btn { margin-right: -10px; }
+@media (max-width: 599px) { .btn-block-sm { width: 100%; } }
+
+/* Opcionales plegados dentro de un formulario. */
+details.more > summary { cursor: pointer; color: var(--accent-text); font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: 6px; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; margin-right: 4px; }
+details.more[open] > summary::before { transform: rotate(45deg); }
+details.more[open] > summary { margin-bottom: 8px; }
+details.more > summary .hint { color: var(--ink-3); }
 
 /* Fotos */
 .photo-pick { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -440,16 +517,21 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width:
 .notice { font-size: 14px; color: var(--ink-2); display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .notice svg { width: 18px; height: 18px; flex: none; margin-top: 2px; stroke: currentColor; fill: none; stroke-width: 2; }
 .notice.warn { background: var(--warn-soft); color: var(--warn-text); border-color: transparent; }
-.notice-card { border-left: 4px solid var(--urg-media); display: grid; gap: 6px; }
+.notice-card { background: var(--warn-soft); color: var(--warn-text); display: grid; gap: 6px; }
+.notice-card .muted { color: inherit; opacity: 0.85; }
 .confirm-card { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .confirm-card.is-stale { background: var(--warn-soft); color: var(--warn-text); }
 .confirm-card.is-stale .muted { color: inherit; opacity: 0.85; }
 .success { text-align: center; display: grid; gap: 12px; justify-items: center; padding: 28px 16px; }
 .success .ok-mark { width: 64px; height: 64px; border-radius: 50%; background: var(--ok-soft); display: grid; place-items: center; }
 .success .ok-mark svg { width: 34px; height: 34px; stroke: var(--ok); fill: none; stroke-width: 2.6; }
-.success h2 { font-size: 22px; }
+.success h2 { font-size: 22px; outline: none; }
 .success p { max-width: 46ch; color: var(--ink-2); }
+.success .success-actions { justify-content: center; margin-top: 4px; width: 100%; max-width: 420px; }
+.success .success-actions .btn { flex: 1 1 180px; }
+.success p.small { color: var(--ink-3); }
 .manage-link { display: grid; gap: 12px; border: 2px solid var(--accent); }
+.manage-link > .sec-title { justify-content: flex-start; margin-bottom: 0; }
 details.manage-link { border-width: 1px; border-color: var(--line); }
 .login-needed { padding: 0; }
 .cta-card { display: grid; gap: 10px; }
@@ -474,7 +556,20 @@ details.card[open] > summary { margin-bottom: 14px; }
 .history h3 { margin: 14px 0 6px; }
 
 /* Gestión: ofrecimientos y coordinación */
-.cm-row { display: grid; gap: 10px; padding: 14px 16px; }
+/* Entrega: la tarjeta de lo que le toca a quien mira (¿ya salió?, ¿ya llegó?). */
+.act-card { display: grid; gap: 10px; }
+.act-card > .sec-title { margin-bottom: 0; justify-content: flex-start; }
+.act-card .form { gap: 12px; }
+.act-card .offer-line:first-child { border-top: 0; }
+.act-card.is-done > .sec-title svg { stroke: var(--ok); }
+.act-card.is-alert { background: var(--warn-soft); color: var(--warn-text); }
+.act-card.is-alert .muted, .act-card.is-alert .quote { color: inherit; }
+.act-card details.more[open] > summary { margin-bottom: 4px; }
+
+.cm-row, .cm-group { display: grid; gap: 10px; padding: 14px 16px; }
+.cm-accept { display: grid; gap: 4px; }
+.cm-accept .btn-row { margin-top: 8px; }
+.cm-accept .offer-line:first-child { border-top: 0; }
 .cm-main { display: grid; gap: 2px; min-width: 0; }
 .cm-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .groups { display: grid; }

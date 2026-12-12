@@ -87,17 +87,19 @@ export async function nuevaEntregaView({ root, query }: ViewContext) {
   const donTitle = side === 'donation' ? m.pub.title : cms[0].other_title;
   const label = (c: Commitment) => c.need_item_label;
 
+  const remaining = (c: Commitment) => c.qty - c.qty_delivered;
   mount(
     root,
     html`${backLink(back, 'Volver')}
-      ${pageHead('Programar una entrega', `De «${donTitle}» para «${needTitle}».`)}
-      <form class="card form" data-new-delivery novalidate>
+      ${pageHead('Programar la entrega', html`De «${donTitle}» para «${needTitle}»`)}
+      <form class="card form form-page" data-new-delivery novalidate>
+        <p class="muted">Anota lo que acordaron con la otra parte (por mensajes o por teléfono). Las dos partes verán la entrega con un código y la seguirán hasta que llegue.</p>
         <fieldset class="stack-tight">
-          <legend class="sec-title">¿Qué va en este viaje?</legend>
+          <legend class="group-title">¿Qué va en este viaje?</legend>
           <p class="hint">Si no va todo junto, programa otra entrega para el resto.</p>
           ${cms.map(
-            (c) => html`<label class="offer-line"><span><b>${label(c)}</b><span class="row-sub">Por entregar: ${c.qty - c.qty_delivered} ${unitLabel(c.unit)}</span></span>
-              <span class="qty-field"><input class="input num" type="number" min="0" max="${c.qty - c.qty_delivered}" step="1" value="${c.qty - c.qty_delivered}" data-cm="${c.id}" aria-label="Cantidad de ${label(c)}" /> <span>${unitLabel(c.unit)}</span></span></label>`,
+            (c) => html`<label class="offer-line"><span><b>${label(c)}</b><span class="row-sub">Por entregar: ${remaining(c)} ${unitLabel(c.unit)}</span></span>
+              <span class="qty-field"><input class="input num" type="number" inputmode="numeric" min="0" max="${remaining(c)}" step="1" value="${remaining(c)}" data-cm="${c.id}" aria-label="Cantidad de ${label(c)}" /> <span>${unitLabel(c.unit)}</span></span></label>`,
           )}
         </fieldset>
         ${choiceGroup(
@@ -105,24 +107,35 @@ export async function nuevaEntregaView({ root, query }: ViewContext) {
           '¿Quién lo lleva?',
           TRANSPORT_MODES.map((t) => ({ value: t, label: TRANSPORT_LABELS[t] })),
           side === 'need' ? 'beneficiario' : 'donante',
+          true,
+          'group-title',
         )}
-        <label class="check"><input type="checkbox" name="needs_volunteer" /> <span>Necesitamos una persona voluntaria con vehículo (aparecerá en «Voluntariado»)</span></label>
-        <div class="two">
-          <div class="field"><label for="d-tn">Quién transporta <span class="hint">(opcional)</span></label><input class="input" id="d-tn" name="transporter_name" maxlength="80" /></div>
-          <div class="field"><label for="d-tp">Teléfono de quien transporta <span class="hint">(opcional)</span></label><input class="input" id="d-tp" name="transporter_phone" inputmode="tel" maxlength="24" /></div>
+        <div class="stack-tight" data-transporter hidden>
+          <label class="check" data-volunteer-check><input type="checkbox" name="needs_volunteer" /> <span>Todavía no hay quien lo lleve: buscar una persona voluntaria con vehículo (aparecerá en «Voluntariado»)</span></label>
+          <div class="two">
+            <div class="field"><label for="d-tn">Quién lo transporta <span class="hint">(opcional)</span></label><input class="input" id="d-tn" name="transporter_name" maxlength="80" /></div>
+            <div class="field"><label for="d-tp">Su teléfono <span class="hint">(opcional)</span></label><input class="input" id="d-tp" name="transporter_phone" inputmode="tel" maxlength="24" /></div>
+          </div>
         </div>
-        <div class="field"><label for="d-when">Fecha y hora prevista <span class="hint">(opcional)</span></label><input class="input" id="d-when" name="planned_at" type="datetime-local" /></div>
-        <div class="two">
-          <div class="field"><label for="d-pp">Se recoge en</label>
-            <select class="select" id="d-pp" name="pickup_point_id" data-points="${donProv}"><option value="">Donde indique quien dona</option></select>
-            <input class="input" name="pickup_place" maxlength="200" placeholder="O escribe el lugar o referencia" aria-label="Lugar de recogida" /></div>
-          <div class="field"><label for="d-dp">Se entrega en</label>
-            <select class="select" id="d-dp" name="dropoff_point_id" data-points="${needProv}"><option value="">Donde indique quien recibe</option></select>
-            <input class="input" name="dropoff_place" maxlength="200" placeholder="O escribe el lugar o referencia" aria-label="Lugar de entrega" /></div>
-        </div>
-        <div class="field"><label for="d-notes">Indicaciones <span class="hint">(opcional)</span></label><textarea class="textarea" id="d-notes" name="notes" maxlength="1000"></textarea></div>
+        <div class="field"><label for="d-when">¿Cuándo? <span class="hint">(opcional)</span></label><input class="input" id="d-when" name="planned_at" type="datetime-local" />
+          <span class="hint">Si aún no lo saben, déjalo vacío y cámbialo después.</span></div>
+        <fieldset class="stack-tight">
+          <legend class="group-title">¿Dónde?</legend>
+          <div class="two">
+            <div class="field"><label for="d-pp">Se recoge en</label>
+              <select class="select" id="d-pp" name="pickup_point_id" data-points="${donProv}"><option value="">Donde indique quien dona</option></select>
+              <input class="input" name="pickup_place" maxlength="200" placeholder="O escribe el lugar o una referencia" aria-label="Lugar de recogida" /></div>
+            <div class="field"><label for="d-dp">Se entrega en</label>
+              <select class="select" id="d-dp" name="dropoff_point_id" data-points="${needProv}"><option value="">Donde indique quien recibe</option></select>
+              <input class="input" name="dropoff_place" maxlength="200" placeholder="O escribe el lugar o una referencia" aria-label="Lugar de entrega" /></div>
+          </div>
+        </fieldset>
+        <details class="more">
+          <summary>Agregar indicaciones <span class="hint">(opcional)</span></summary>
+          <div class="field"><label for="d-notes">Indicaciones</label><textarea class="textarea" id="d-notes" name="notes" maxlength="1000" placeholder="Ej.: llamar al llegar; la entrada es por la calle de atrás."></textarea></div>
+        </details>
         <p class="privacy">${icon('lock')}<span>Los lugares y teléfonos de la entrega solo los ven las partes. En público solo se ve el código, el estado y la provincia.</span></p>
-        <div class="btn-row"><button class="btn btn-primary" type="submit">${icon('truck')} Programar entrega</button></div>
+        <div class="btn-row"><button class="btn btn-primary btn-block-sm" type="submit">${icon('truck')} Programar entrega</button></div>
       </form>`,
   );
 
@@ -137,7 +150,19 @@ export async function nuevaEntregaView({ root, query }: ViewContext) {
       })
       .catch(() => undefined);
   }
-  return listen<SubmitEvent>(form, 'submit', async (e) => {
+  // Los datos de quien transporta solo hacen falta si no lo lleva una de las partes.
+  const syncTransport = () => {
+    const mode = (form.elements.namedItem('transport_mode') as RadioNodeList).value;
+    const third = mode === 'voluntario' || mode === 'organizacion' || mode === 'otro';
+    $('[data-transporter]', form)!.hidden = !third;
+    $('[data-volunteer-check]', form)!.hidden = mode !== 'voluntario';
+    if (mode !== 'voluntario') $<HTMLInputElement>('input[name=needs_volunteer]', form)!.checked = false;
+  };
+  syncTransport();
+  const offChange = listen(form, 'change', (e) => {
+    if ((e.target as HTMLInputElement).name === 'transport_mode') syncTransport();
+  });
+  const offSubmit = listen<SubmitEvent>(form, 'submit', async (e) => {
     e.preventDefault();
     showFormError(form, null);
     const lines = $$<HTMLInputElement>('input[data-cm]', form)
@@ -166,13 +191,17 @@ export async function nuevaEntregaView({ root, query }: ViewContext) {
         planned_at: v.planned_at ? localToIso(v.planned_at) : null,
         notes: v.notes || undefined,
       });
-      toast(`Entrega ${r.code} programada.`);
+      toast(`Entrega ${r.code} programada. Avisamos a la otra parte.`);
       navigate(`/entrega/${r.id}`);
     } catch (err) {
       busy(btn, false);
       showFormError(form, (err as Error).message);
     }
   });
+  return () => {
+    offChange();
+    offSubmit();
+  };
 }
 
 // ---------- Detalle de una entrega ----------
@@ -192,12 +221,70 @@ export function entregaView({ root, params }: ViewContext) {
     cleanup();
     document.title = `Entrega ${d.code} · Ecuador Ayuda`;
     const v = d.viewer;
-    const canDispatch = v.can_update && (v.donation_side || v.transporter || v.staff) && PRE_DISPATCH.includes(d.status);
-    const canReceive = v.can_receive && d.lines.some((l) => l.qty_received < l.qty_planned);
+    const incident = d.status === 'con_incidencia';
+    const canDispatch = v.can_update && (v.donation_side || v.transporter || v.staff) && PRE_DISPATCH.includes(d.status) && !incident;
+    const canReceive = v.can_receive && d.status !== 'cancelada' && d.lines.some((l) => l.qty_received < l.qty_planned);
     const trackUrl = `${location.origin}/#/seguimiento/${d.code}`;
     const from = placeLabel(d.donation.province_code, d.donation.canton_code, d.donation.locality);
     const to = placeLabel(d.need.province_code, d.need.canton_code, d.need.locality);
     const manual: DeliveryStatus[] = (['coordinada', 'en_preparacion', 'en_transito', 'con_incidencia', 'cancelada'] as DeliveryStatus[]).filter((s) => s !== d.status);
+    const moving = d.status === 'despachada' || d.status === 'en_transito';
+    const pendingLines = d.lines.filter((l) => l.qty_received < l.qty_planned);
+
+    // ---- Lo que le toca a quien mira: una sola pregunta con su botón ----
+    const receiveForm = html`<form class="form" data-receive>
+        ${pendingLines.map((l) => {
+          // Lo que se espera: lo que salió (si ya se avisó la salida) menos lo ya recibido.
+          const expected = Math.max(0, Math.min(l.qty_planned, l.qty_dispatched || l.qty_planned) - l.qty_received);
+          return html`<label class="offer-line"><span><b>${l.label}</b><span class="row-sub">${l.qty_received ? 'Faltan' : 'Vienen'} ${expected} ${unitLabel(l.unit)}</span></span>
+            <span class="qty-field"><input class="input num" type="number" inputmode="numeric" min="0" max="${l.qty_planned - l.qty_received}" step="1" value="${expected}" data-line="${l.id}" aria-label="Llegó de ${l.label}" /> <span>${unitLabel(l.unit)}</span></span></label>`;
+        })}
+        <div class="field"><label for="rc-note">Nota <span class="hint">(opcional)</span></label><input class="input" id="rc-note" name="note" maxlength="500" placeholder="Ej.: llegaron 2 cajas mojadas" /></div>
+        <div><button class="btn btn-primary btn-block-sm" type="submit">${icon('check')} Confirmar lo que llegó</button></div>
+      </form>`;
+    const receiveCard = moving
+      ? html`<section class="card act-card" aria-labelledby="h-act">
+          <h2 class="sec-title" id="h-act">¿Ya llegó?</h2>
+          <p class="muted">Cuenta lo que llegó de verdad. Si llegó menos, escribe la cantidad real: lo que falta queda pendiente.</p>
+          ${receiveForm}
+        </section>`
+      : html`<section class="card act-card" aria-labelledby="h-act">
+          <h2 class="sec-title" id="h-act">Esperando a que salga</h2>
+          <p class="muted">Quien dona avisará cuando lo envíe y te avisamos en la campana.</p>
+          <details class="more"><summary>¿Ya te lo entregaron? Confirma lo que llegó</summary>${receiveForm}</details>
+        </section>`;
+    const dispatchCard = html`<section class="card act-card" aria-labelledby="h-disp">
+        <h2 class="sec-title" id="h-disp">¿Ya salió?</h2>
+        <p class="muted">Cuando el envío salga, avísalo aquí: quien recibe verá que va en camino. Si sale menos de lo previsto, corrige la cantidad.</p>
+        <form class="form" data-dispatch>
+          ${d.lines.map(
+            (l) => html`<label class="offer-line"><span><b>${l.label}</b><span class="row-sub">Previsto: ${l.qty_planned} ${unitLabel(l.unit)}</span></span>
+              <span class="qty-field"><input class="input num" type="number" inputmode="numeric" min="0" max="${l.qty_planned}" step="1" value="${l.qty_planned}" data-line="${l.id}" aria-label="Sale de ${l.label}" /> <span>${unitLabel(l.unit)}</span></span></label>`,
+          )}
+          <div class="field"><label for="dp-note">Nota <span class="hint">(opcional)</span></label><input class="input" id="dp-note" name="note" maxlength="500" placeholder="Ej.: sale en la camioneta blanca" /></div>
+          <div><button class="btn btn-primary btn-block-sm" type="submit">${icon('truck')} Sí, ya salió</button></div>
+        </form>
+      </section>`;
+    const received = d.status === 'recibida' || d.status === 'recibida_parcial';
+    let actionCard: Html | '' = '';
+    if (incident) {
+      const ev = [...d.events].reverse().find((e) => e.status === 'con_incidencia');
+      actionCard = html`<section class="card act-card is-alert" aria-labelledby="h-act"><h2 class="sec-title" id="h-act">${icon('alert')} La entrega tiene una incidencia</h2>
+        ${ev?.note ? html`<p class="quote">${ev.note}</p>` : ''}
+        <p class="muted">Pónganse de acuerdo por mensajes o por teléfono (abajo, en «Quién dona» y «Quién recibe»). Cuando se resuelva, cambia el estado en «Cambiar fecha, transporte o estado».</p>
+        ${canReceive ? html`<details class="more"><summary>¿Llegó algo? Confirma lo que llegó</summary>${receiveForm}</details>` : ''}
+      </section>`;
+    } else if (received) {
+      actionCard = html`<section class="card act-card is-done" aria-labelledby="h-act"><h2 class="sec-title" id="h-act">${icon('check')} ${d.status === 'recibida' ? 'Entrega recibida' : 'Entrega recibida en parte'}</h2>
+        <p class="muted">${d.received_at ? `Confirmada ${timeAgo(d.received_at)}. ` : ''}${d.status === 'recibida' ? '¡Gracias! La ayuda llegó.' : 'Lo que no llegó sigue pendiente en la necesidad.'}</p>
+        ${canReceive ? html`<details class="more"><summary>¿Llegó lo que faltaba? Confírmalo</summary>${receiveForm}</details>` : ''}
+      </section>`;
+    } else if (canReceive) {
+      actionCard = receiveCard;
+    } else if ((v.donation_side || v.transporter) && moving) {
+      actionCard = html`<section class="card act-card" aria-labelledby="h-act"><h2 class="sec-title" id="h-act">Va en camino</h2>
+        <p class="muted">Quien recibe confirmará lo que llegó. Te avisamos en la campana.</p></section>`;
+    }
 
     mount(
       root,
@@ -209,55 +296,32 @@ export function entregaView({ root, params }: ViewContext) {
         </header>
         <div class="cols">
           <div class="stack">
+            ${canDispatch ? dispatchCard : ''}
+            ${actionCard}
             <section class="card" aria-labelledby="h-tl"><h2 class="sec-title" id="h-tl">Estado</h2>${timeline(d.status, d.events)}</section>
             <section class="card flush" aria-labelledby="h-lines">
               <h2 class="sec-title" id="h-lines">Productos</h2>
               <div class="table-wrap"><table class="table">
-                <thead><tr><th scope="col">Producto</th><th scope="col" class="num">Previsto</th><th scope="col" class="num">Despachado</th><th scope="col" class="num">Recibido</th></tr></thead>
+                <thead><tr><th scope="col">Producto</th><th scope="col" class="num">Previsto</th><th scope="col" class="num">Salió</th><th scope="col" class="num">Llegó</th></tr></thead>
                 <tbody>${d.lines.map(
                   (l) => html`<tr><th scope="row">${l.label} <span class="muted small">(${unitLabel(l.unit)})</span></th>
                     <td class="num">${fmtNum(l.qty_planned)}</td><td class="num">${fmtNum(l.qty_dispatched)}</td>
                     <td class="num ${l.qty_received >= l.qty_planned ? 'ok-text' : ''}">${fmtNum(l.qty_received)}</td></tr>`,
                 )}</tbody></table></div>
             </section>
-            ${canReceive
-              ? html`<form class="card form" data-receive>
-                  <h2 class="sec-title">${icon('box')} Confirmar lo que recibiste</h2>
-                  <p class="hint">Cuenta lo que llegó de verdad. Si llegó menos, escribe la cantidad real: lo que falta queda pendiente.</p>
-                  ${d.lines
-                    .filter((l) => l.qty_received < l.qty_planned)
-                    .map(
-                      (l) => html`<label class="offer-line"><span><b>${l.label}</b><span class="row-sub">Faltan por recibir ${l.qty_planned - l.qty_received} ${unitLabel(l.unit)}</span></span>
-                        <span class="qty-field"><input class="input num" type="number" min="0" max="${l.qty_planned - l.qty_received}" step="1" value="${l.qty_planned - l.qty_received}" data-line="${l.id}" aria-label="Recibido de ${l.label}" /> <span>${unitLabel(l.unit)}</span></span></label>`,
-                    )}
-                  <div class="field"><label for="rc-note">Nota <span class="hint">(opcional)</span></label><input class="input" id="rc-note" name="note" maxlength="500" placeholder="Ej.: llegaron 2 cajas mojadas" /></div>
-                  <div><button class="btn btn-primary" type="submit">${icon('check')} Confirmar recepción</button></div>
-                </form>`
-              : ''}
-            ${canDispatch
-              ? html`<details class="card" ${d.status === 'en_preparacion' ? 'open' : ''}>
-                  <summary>${icon('truck')} Registrar salida (despacho)</summary>
-                  <form class="form" data-dispatch>
-                    <p class="hint">Cuánto sale realmente en este viaje.</p>
-                    ${d.lines.map(
-                      (l) => html`<label class="offer-line"><span><b>${l.label}</b></span>
-                        <span class="qty-field"><input class="input num" type="number" min="0" max="${l.qty_planned}" step="1" value="${l.qty_planned}" data-line="${l.id}" aria-label="Despachado de ${l.label}" /> <span>${unitLabel(l.unit)}</span></span></label>`,
-                    )}
-                    <input class="input" name="note" maxlength="500" placeholder="Nota (opcional)" aria-label="Nota del despacho" />
-                    <div><button class="btn btn-primary btn-sm" type="submit">Registrar salida</button></div>
-                  </form>
-                </details>`
-              : ''}
+            <section class="card" aria-labelledby="h-ev"><h2 class="sec-title" id="h-ev">Evidencias</h2>
+              <div class="photos" data-ev-photos>${d.photos.map(
+                (f, i) =>
+                  html`<figure><button class="photo-open" type="button" data-ev-open="${f}" aria-expanded="false" aria-label="Ampliar la evidencia ${i + 1}"><img alt="Evidencia ${i + 1}" data-private="${f}" width="132" height="132" decoding="async" /></button></figure>`,
+              )}</div>
+              ${!d.photos.length ? html`<p class="muted small">Sin fotos todavía. Una foto de la entrega ayuda a dar confianza (evita caras y documentos).</p>` : ''}
+              ${state.config.photos && v.can_update ? html`<div data-ev-picker></div><button class="btn btn-secondary btn-sm" type="button" data-ev-upload>${icon('camera')} Subir fotos elegidas</button>` : ''}
+              <p class="hint">${icon('lock', 'inline-ico')} Las evidencias solo las ven las partes y el equipo de verificación.</p>
+            </section>
             ${v.can_update && (v.need_side || v.donation_side || v.transporter || v.staff)
               ? html`<details class="card">
-                  <summary>${icon('edit')} Cambiar estado o detalles</summary>
+                  <summary>${icon('edit')} Cambiar fecha, transporte o estado</summary>
                   <form class="form" data-status-form>
-                    <div class="field"><label for="st">Nuevo estado</label><select class="select" id="st" name="status">${selectOptions(
-                      manual.map((s) => ({ value: s, label: DELIVERY_STATUS_LABELS[s] })),
-                      null,
-                      'Sin cambio de estado',
-                    )}</select></div>
-                    <div class="field"><label for="st-note">Nota para las partes</label><textarea class="textarea" id="st-note" name="note" maxlength="500" placeholder="Ej.: el camión sale mañana a las 8"></textarea></div>
                     <div class="field"><label for="st-when">Fecha y hora prevista</label><input class="input" id="st-when" name="planned_at" type="datetime-local" value="${isoToLocal(d.planned_at)}" /></div>
                     <div class="field"><label for="st-mode">Quién lo lleva</label><select class="select" id="st-mode" name="transport_mode">${selectOptions(
                       TRANSPORT_MODES.map((t) => ({ value: t, label: TRANSPORT_LABELS[t] })),
@@ -268,19 +332,17 @@ export function entregaView({ root, params }: ViewContext) {
                       <div class="field"><label for="st-tp">Teléfono</label><input class="input" id="st-tp" name="transporter_phone" inputmode="tel" maxlength="24" value="${d.transporter_phone}" /></div>
                     </div>
                     <label class="check"><input type="checkbox" name="needs_volunteer" ${d.needs_volunteer ? 'checked' : ''} /> <span>Buscar persona voluntaria</span></label>
-                    <div><button class="btn btn-primary btn-sm" type="submit">Guardar</button></div>
+                    <div class="field"><label for="st">Estado</label><select class="select" id="st" name="status">${selectOptions(
+                      manual.map((st) => ({ value: st, label: DELIVERY_STATUS_LABELS[st] })),
+                      null,
+                      'Sin cambio de estado',
+                    )}</select>
+                      <span class="hint">Usa «Con incidencia» si hubo un problema, o «Cancelada» si ya no se hará.</span></div>
+                    <div class="field"><label for="st-note">Nota para las partes <span class="hint">(opcional)</span></label><textarea class="textarea" id="st-note" name="note" maxlength="500" placeholder="Ej.: el camión sale mañana a las 8"></textarea></div>
+                    <div><button class="btn btn-primary btn-sm" type="submit">Guardar cambios</button></div>
                   </form>
                 </details>`
               : ''}
-            <section class="card" aria-labelledby="h-ev"><h2 class="sec-title" id="h-ev">Evidencias</h2>
-              <div class="photos" data-ev-photos>${d.photos.map(
-                (f, i) =>
-                  html`<figure><button class="photo-open" type="button" data-ev-open="${f}" aria-expanded="false" aria-label="Ampliar la evidencia ${i + 1}"><img alt="Evidencia ${i + 1}" data-private="${f}" width="132" height="132" decoding="async" /></button></figure>`,
-              )}</div>
-              ${!d.photos.length ? html`<p class="muted small">Sin fotos todavía. Una foto de la entrega ayuda a dar confianza (evita caras y documentos).</p>` : ''}
-              ${state.config.photos && v.can_update ? html`<div data-ev-picker></div><button class="btn btn-secondary btn-sm" type="button" data-ev-upload>${icon('camera')} Subir fotos elegidas</button>` : ''}
-              <p class="hint">${icon('lock', 'inline-ico')} Las evidencias solo las ven las partes y el equipo de verificación.</p>
-            </section>
           </div>
           <div class="stack">
             <section class="card" aria-labelledby="h-tr"><h2 class="sec-title" id="h-tr">Traslado</h2>
@@ -362,12 +424,12 @@ export function entregaView({ root, params }: ViewContext) {
           return;
         }
         const note = readForm(form as HTMLFormElement).note || undefined;
-        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/receive`, { lines, note }), 'Recepción confirmada. ¡Gracias!');
+        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/receive`, { lines, note }), 'Listo: quedó registrado lo que llegó. ¡Gracias!');
       }),
       on<SubmitEvent>(root, 'submit', '[data-dispatch]', (e, form) => {
         e.preventDefault();
         const note = readForm(form as HTMLFormElement).note || undefined;
-        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/dispatch`, { lines: readLines(form), note }), 'Salida registrada.');
+        void act($('button[type=submit]', form), () => api.post(`/deliveries/${id}/dispatch`, { lines: readLines(form), note }), 'Listo: avisamos que ya salió.');
       }),
       on<SubmitEvent>(root, 'submit', '[data-status-form]', async (e, form) => {
         e.preventDefault();

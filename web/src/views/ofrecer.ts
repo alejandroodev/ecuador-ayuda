@@ -1,10 +1,12 @@
 // "Quiero ayudar": ofrecer productos a una necesidad sin haber publicado antes una donación.
+// Si el teléfono ya conoce el lugar y el contacto, se muestran resumidos (con "Cambiar") y ofrecer es
+// elegir cantidades, foto y enviar.
 import { DELIVERY_MODES, DELIVERY_MODE_LABELS, MAX_PHOTOS, needsPhoto } from '../../../src/shared/constants';
-import { getProvince } from '../../../src/shared/territory';
-import { $, $$, busy, html, isoToDate, listen, localToIso, mount } from '../dom';
+import { getProvince, placeLabel } from '../../../src/shared/territory';
+import { $, $$, busy, html, isoToDate, listen, localToIso, mount, on } from '../dom';
 import { icon } from '../icons';
 import { api, ApiError, type PubDetail } from '../api';
-import { backLink, bindCopy, errorBox, invalidate, manageLinkCard, placeOf, skeletonRows, unitLabel, urgencyTag } from '../components';
+import { backLink, bindCopy, errorBox, invalidate, manageLinkCard, pageHead, placeOf, processSteps, skeletonRows, unitLabel, urgencyTag } from '../components';
 import {
   bindPlace,
   choiceGroup,
@@ -18,12 +20,14 @@ import {
   photoRetry,
   placeFields,
   readForm,
+  rememberField,
   selectOptions,
   showFormError,
   uploadPhotos,
   type PreparedPhoto,
 } from '../forms';
 import { manageUrl, saveLink } from '../links';
+import { rememberData, rememberOff, savedData } from '../remember';
 import { state, whenConfigLoaded, whenSessionLoaded } from '../state';
 import type { ViewContext } from '../router';
 
@@ -52,18 +56,27 @@ export async function ofrecerView({ root, params }: ViewContext) {
     return;
   }
 
+  const saved = savedData();
+  const contact = {
+    contact_name: saved.contact_name || state.user?.name || '',
+    contact_phone: saved.contact_phone || state.user?.phone || '',
+    share_contact: saved.share_contact ?? false,
+  };
+  const knowsPlace = Boolean(saved.province_code && saved.canton_code);
+  const knowsContact = Boolean(contact.contact_name && contact.contact_phone);
+  const orgId = saved.org_id && state.orgs.some((o) => o.id === saved.org_id) ? saved.org_id : null;
+
   mount(
     root,
     html`${backLink(`#/necesidad/${id}`, 'Volver a la necesidad')}
-      <header class="detail-head">
-        <p class="eyebrow">Quiero ayudar a</p>
-        <h1>${need.title}</h1>
-        <p class="muted">${urgencyTag(need.urgency)} ${placeOf(need)}</p>
-      </header>
-      <form class="card form" data-offer novalidate>
+      ${pageHead('Ofrecer ayuda', html`Para «${need.title}» · ${placeOf(need)}`)}
+      <p class="row-tags">${urgencyTag(need.urgency)}</p>
+      <form class="card form form-page" data-offer novalidate>
+        <p class="muted">Quien publicó verá lo que ofreces y aceptará lo que le sirva. Después coordinan la entrega.</p>
         <fieldset class="stack-tight">
-          <legend class="sec-title">¿Qué puedes dar?</legend>
-          <p class="hint">Escribe cuánto puedes dar de cada producto. Deja en 0 lo que no tengas.</p>
+          <legend class="group-title">¿Qué puedes dar?</legend>
+          <div class="group-head"><p class="hint">Escribe cuánto das de cada producto. Deja en 0 lo que no tengas.</p>
+            <button class="btn btn-ghost btn-sm" type="button" data-fill-all>Poner todo lo que falta</button></div>
           ${pending.map(
             (it) => html`<label class="offer-line">
               <span><b>${it.label}</b><span class="row-sub">Faltan ${it.qty_pending} ${unitLabel(it.unit)}</span></span>
@@ -73,43 +86,60 @@ export async function ofrecerView({ root, params }: ViewContext) {
         </fieldset>
         ${state.config.photos
           ? html`<fieldset class="stack-tight">
-              <legend class="sec-title">Foto de lo que ofreces</legend>
+              <legend class="group-title">Foto de lo que ofreces</legend>
               <p class="hint" data-photo-intro></p>
               <div data-photos></div>
             </fieldset>`
           : ''}
-        <div class="field"><label for="o-msg">Mensaje para quien publicó <span class="hint">(opcional)</span></label>
-          <textarea class="textarea" id="o-msg" name="message" maxlength="500" placeholder="Ej.: Puedo llevarlo el sábado en la mañana."></textarea></div>
-        ${choiceGroup(
-          'delivery_mode',
-          '¿Cómo llegaría?',
-          DELIVERY_MODES.map((m) => ({ value: m, label: DELIVERY_MODE_LABELS[m] })),
-          'coordinar',
-        )}
-        <div class="field"><label for="o-until">Lo tengo disponible hasta <span class="hint">(opcional)</span></label>
-          <input class="input" id="o-until" name="available_until" type="date" min="${isoToDate(new Date().toISOString())}" /></div>
         <fieldset class="stack-tight">
-          <legend class="sec-title">¿Desde dónde?</legend>
-          ${placeFields({ id: 'o' })}
-          <div class="field"><label for="o-loc">Parroquia, barrio o comunidad <span class="hint">(opcional)</span></label>
-            <input class="input" id="o-loc" name="locality" maxlength="120" /></div>
-          <div data-loc-field></div>
+          <legend class="group-title">¿Cómo y desde dónde?</legend>
+          ${choiceGroup(
+            'delivery_mode',
+            '¿Quién lo lleva o dónde se retira?',
+            DELIVERY_MODES.map((m) => ({ value: m, label: DELIVERY_MODE_LABELS[m] })),
+            saved.delivery_mode && saved.delivery_mode !== 'centro' ? saved.delivery_mode : 'coordinar',
+          )}
+          ${knowsPlace
+            ? html`<dl class="review-list" data-row="place"><div class="review-row"><dt>Desde</dt><dd>${placeLabel(saved.province_code!, saved.canton_code!, saved.locality)}</dd>
+                <button class="btn btn-ghost btn-sm" type="button" data-reveal="place" aria-label="Cambiar el lugar">Cambiar</button></div></dl>`
+            : ''}
+          <div class="stack-tight" data-part="place" ${knowsPlace ? 'hidden' : ''}>
+            ${placeFields({ id: 'o', province: saved.province_code ?? null, canton: saved.canton_code ?? null })}
+            <div class="field"><label for="o-loc">Parroquia, barrio o comunidad <span class="hint">(opcional)</span></label>
+              <input class="input" id="o-loc" name="locality" maxlength="120" value="${saved.locality ?? ''}" /></div>
+            <div data-loc-field></div>
+          </div>
+          <details class="more">
+            <summary>Fecha límite para entregarlo <span class="hint">(opcional)</span></summary>
+            <div class="field"><label for="o-until">Lo tengo disponible hasta</label>
+              <input class="input" id="o-until" name="available_until" type="date" min="${isoToDate(new Date().toISOString())}" /></div>
+          </details>
         </fieldset>
         <fieldset class="stack-tight">
-          <legend class="sec-title">Tu contacto</legend>
-          ${contactFields()}
+          <legend class="group-title">Tu contacto</legend>
+          ${knowsContact
+            ? html`<dl class="review-list" data-row="contact"><div class="review-row"><dt>Contacto</dt><dd>${contact.contact_name} · ${contact.contact_phone} <span class="muted">${contact.share_contact ? '(privado; lo verá quien coordine contigo)' : '(privado)'}</span></dd>
+                <button class="btn btn-ghost btn-sm" type="button" data-reveal="contact" aria-label="Cambiar el contacto">Cambiar</button></div></dl>`
+            : ''}
+          <div class="stack-tight" data-part="contact" ${knowsContact ? 'hidden' : ''}>${contactFields(contact)}</div>
           ${state.orgs.length
             ? html`<div class="field"><label for="o-org">Ofrecer como</label>
-                <select class="select" id="o-org" name="org_id">${selectOptions(state.orgs.map((o) => ({ value: o.id, label: o.name })), null, 'A mi nombre')}</select></div>`
+                <select class="select" id="o-org" name="org_id">${selectOptions(state.orgs.map((o) => ({ value: o.id, label: o.name })), orgId, 'A mi nombre')}</select></div>`
             : ''}
         </fieldset>
+        <details class="more">
+          <summary>Agregar un mensaje <span class="hint">(opcional)</span></summary>
+          <div class="field"><label for="o-msg">Mensaje para quien publicó</label>
+            <textarea class="textarea" id="o-msg" name="message" maxlength="500" placeholder="Ej.: Puedo llevarlo el sábado en la mañana."></textarea></div>
+        </details>
+        ${rememberField(!rememberOff())}
         ${!state.user
           ? html`<p class="notice">${icon('link')}<span>No necesitas cuenta: te daremos un enlace para seguir tu ofrecimiento. ¿Tienes cuenta? <a href="#/entrar?next=${encodeURIComponent(`/ofrecer/${id}`)}">Entra primero</a>.</span></p>`
           : ''}
         ${consentField()}
         ${honeypot()}
         <div data-turnstile></div>
-        <div class="btn-row"><button class="btn btn-primary" type="submit">${icon('heart')} Enviar ofrecimiento</button></div>
+        <div class="btn-row"><button class="btn btn-primary btn-block-sm" type="submit">${icon('heart')} Enviar ofrecimiento</button></div>
       </form>`,
   );
 
@@ -133,24 +163,39 @@ export async function ofrecerView({ root, params }: ViewContext) {
     const intro = $('[data-photo-intro]', form);
     if (intro)
       intro.textContent = photoRequired()
-        ? 'Obligatoria para productos: agrega al menos una foto de lo que vas a dar. Así quien publicó sabe qué recibe y en qué estado.'
-        : 'Opcional: para transporte, horas de trabajo o espacio no hace falta foto.';
+        ? 'Obligatoria para productos: al menos una foto de lo que vas a dar. Así quien publicó sabe qué recibe y en qué estado.'
+        : 'Opcional para transporte, horas de trabajo o espacio.';
   };
   refreshPhotoIntro();
   const locOff = locationField($('[data-loc-field]', form)!, {
     label: 'Ubicación en el mapa',
     hint: 'Opcional. Ayuda a calcular la distancia; en público solo se ve la zona aproximada.',
-    initial: state.location ? { lat: state.location.lat, lng: state.location.lng } : null,
+    initial: saved.lat != null && saved.lng != null ? { lat: saved.lat, lng: saved.lng } : state.location ? { lat: state.location.lat, lng: state.location.lng } : null,
     center: () => {
       const p = getProvince($<HTMLSelectElement>('select[name=province_code]', form)!.value);
       return p ? { lat: p.lat, lng: p.lng, zoom: 11 } : null;
     },
   });
 
+  const reveal = (part: string) => {
+    const box = $(`[data-part="${part}"]`, form);
+    if (box) box.hidden = false;
+    $(`[data-row="${part}"]`, form)?.remove();
+  };
+
   const offs = [
     bindPlace(root),
     listen(form, 'input', (e) => {
       if ((e.target as HTMLElement).matches('input[data-item]')) refreshPhotoIntro();
+    }),
+    on(form, 'click', '[data-fill-all]', () => {
+      $$<HTMLInputElement>('input[data-item]', form).forEach((inp) => (inp.value = inp.max));
+      refreshPhotoIntro();
+    }),
+    on(form, 'click', '[data-reveal]', (_e, btn) => {
+      const part = btn.dataset.reveal!;
+      reveal(part);
+      $<HTMLElement>(`[data-part="${part}"] select, [data-part="${part}"] input`, form)?.focus();
     }),
     listen<SubmitEvent>(form, 'submit', async (e) => {
       e.preventDefault();
@@ -172,6 +217,10 @@ export async function ofrecerView({ root, params }: ViewContext) {
       }
       for (const el of $$<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input,select,textarea', form)) {
         if (!el.checkValidity()) {
+          const part = el.closest<HTMLElement>('[data-part]');
+          if (part?.hidden) reveal(part.dataset.part!);
+          const more = el.closest('details');
+          if (more) more.open = true;
           el.reportValidity();
           return;
         }
@@ -202,6 +251,21 @@ export async function ofrecerView({ root, params }: ViewContext) {
         });
         const title = `Aporte para: ${need.title}`.slice(0, 120);
         if (r.manage_token) saveLink({ kind: 'donation', id: r.donation_id, token: r.manage_token, title });
+        rememberData(
+          {
+            province_code: v.province_code,
+            canton_code: v.canton_code,
+            locality: v.locality,
+            lat: optNumber(v.lat),
+            lng: optNumber(v.lng),
+            contact_name: v.contact_name,
+            contact_phone: v.contact_phone,
+            share_contact: v.share_contact === 'on',
+            org_id: v.org_id || null,
+            delivery_mode: v.delivery_mode,
+          },
+          v.remember === 'on',
+        );
         // Las fotos se suben después (con el enlace ya guardado, que autoriza la subida).
         let failed: PreparedPhoto[] = [];
         const blobs = picker?.blobs() ?? [];
@@ -214,20 +278,25 @@ export async function ofrecerView({ root, params }: ViewContext) {
           root,
           html`<div class="card success">
               <div class="ok-mark">${icon('check')}</div>
-              <h2>¡Gracias! Enviamos tu ofrecimiento</h2>
-              <p>Quien publicó la necesidad verá lo que ofreces y decidirá si lo acepta. Cuando lo acepte, podrán ver sus contactos y programar la entrega.</p>
+              <h2 tabindex="-1">¡Gracias! Enviamos tu ofrecimiento</h2>
+              <p>Quien publicó la necesidad decidirá si lo acepta. Te avisamos en la campana de arriba cuando responda.</p>
               ${failed.length ? html`<div data-photo-retry-box></div>` : ''}
+              <div class="btn-row success-actions">
+                <a class="btn btn-primary" href="#/necesidades">${icon('heart')} Ayudar a otra necesidad</a>
+                <a class="btn btn-secondary" href="#/gestionar/donacion/${r.donation_id}">Ver mi ofrecimiento</a>
+              </div>
             </div>
             ${r.manage_token ? manageLinkCard(manageUrl('donation', r.donation_id, r.manage_token), title) : ''}
-            <div class="btn-row">
-              <a class="btn btn-primary" href="#/gestionar/donacion/${r.donation_id}">Ver mi ofrecimiento</a>
-              <a class="btn btn-secondary" href="#/necesidades">Ver otras necesidades</a>
-            </div>`,
+            <section class="card" aria-labelledby="h-next-steps">
+              <h2 class="sec-title" id="h-next-steps">Qué pasa ahora</h2>
+              ${processSteps('offer', 1)}
+            </section>`,
         );
         offs.push(bindCopy(root));
         const box = $('[data-photo-retry-box]', root);
         if (box) offs.push(photoRetry(box, 'donation', r.donation_id, failed, `#/gestionar/donacion/${r.donation_id}`));
         window.scrollTo(0, 0);
+        $<HTMLElement>('.success h2', root)?.focus({ preventScroll: true });
       } catch (err) {
         busy(btn, false);
         showFormError(form, err instanceof ApiError ? err.message : 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.');

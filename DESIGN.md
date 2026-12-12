@@ -365,7 +365,20 @@ Barra de 8px por producto: recibido en azul lleno, comprometido en azul al 38 %,
 Lista vertical de seis pasos (Pendiente de coordinación, Coordinada, En preparación, Despachada, En tránsito, Recibida): puntos de 24px, completados en azul con marca, el actual con anillo; la fecha a la derecha. Cancelada o con incidencia se avisa aparte.
 
 ### Publish Wizard
-Indicador de pasos en barras de 4px (nombres visibles desde 600px), título de paso 21px con "Paso N de 5", y navegación Atrás / Siguiente separada por filete. Termina con la tarjeta del **enlace de gestión** (borde azul de 2px, copiar, enviarme por WhatsApp, aviso de que no se comparta).
+Cuatro pasos: **qué** (productos y, en el mismo paso, la foto), **detalles** (urgencia y para quién; o quién la lleva, con las fechas plegadas como opcionales), **dónde** y **Revisa y publica**. Indicador de pasos en barras de 4px (nombres visibles desde 600px), título de paso 21px con "Paso N de M". La barra Atrás / Siguiente queda pegada abajo, sobre la barra de pestañas, mientras el paso es más alto que la pantalla. Cantidad y unidad van siempre en la misma fila; la fecha de caducidad solo aparece para alimentos y salud. En escritorio el formulario se limita a 720px.
+
+- **Revisa y publica**: título sugerido a partir de los productos, una lista de resumen (Productos, Urgencia o Entrega, Lugar, Contacto) con «Cambiar» en cada fila, la descripción plegada como opcional y la casilla «Recordar mi lugar y contacto en este teléfono» (marcada por defecto; desmarcarla borra lo guardado).
+- **Modo rápido**: si el teléfono ya conoce lugar y contacto, publicar otra donación son dos pasos (qué → revisar) y otra necesidad, tres (la urgencia se elige cada vez). «Cambiar» abre el paso saltado y su botón dice «Volver al resumen».
+- **Pantalla final**: «Publicar otra» (primario en donaciones) y «Ver mi publicación» (primario en necesidades), la tarjeta del **enlace de gestión** (borde azul de 2px, copiar, enviarme por WhatsApp, aviso de que no se comparta) y «Qué pasa ahora» con los Process Steps.
+
+### Process Steps
+El camino de la ayuda en cuatro pasos (publicar, aceptar, coordinar la entrega, confirmar lo recibido), con el mismo lenguaje que la línea de tiempo: puntos de 28px numerados, filete de 2px entre ellos, hechos en azul con marca y el actual con anillo de lavado azul. Va en «Publicar» (Cómo funciona) y en las pantallas finales (Qué pasa ahora). La numeración se justifica porque el orden es la información.
+
+### Next-Step Card ("Lo que te toca ahora")
+Primera tarjeta de Gestionar: una lista corta de tareas, cada una con ícono en cuadro de lavado azul, frase en negrita (qué hacer), una línea de contexto y su botón (Responder, Programar entrega, Confirmar lo que llegó, Agregar foto, Sí, sigue vigente). Sin tareas, un estado de espera con su acción secundaria (compartir por WhatsApp o ver necesidades). Los ofrecimientos o pedidos por responder se agrupan por publicación: cantidades editables en una columna, un solo «Aceptar» (lo que queda en 0 se rechaza) y «Rechazar todo».
+
+### Delivery Action Card
+Primera tarjeta de una entrega, según quién mira y el estado: «¿Ya salió?» (quien dona, antes del despacho, con cantidades y «Sí, ya salió»), «¿Ya llegó?» (quien recibe, en camino, con «Confirmar lo que llegó»), «Esperando a que salga» (con la confirmación plegada por si ya llegó), «Va en camino» y «Entrega recibida» (marca verde). Las filas de cantidades son una rejilla producto / cantidad para que los números queden en la misma columna.
 
 ### Map
 Chips de capa con su muestra (forma y color) y `aria-pressed`; filtros en un panel desplegable; segmento Mapa / Lista; botones de leyenda y "Mi ubicación" flotando sobre el mapa con sombra elevada. Las ventanas de los marcadores usan los colores del tema.
@@ -378,6 +391,9 @@ Miniaturas cuadradas de 96px (132px desde 600px), radio 12, `object-fit: cover`,
 
 ### Inputs
 48px, filete fuerte, radio 12, 16px. Foco: borde azul y halo de 3px lavado azul; error: borde rojo y mensaje en rojo. Opciones como píldoras de 44px que, elegidas, pasan a azul con texto blanco.
+
+### Optional Disclosure
+Lo opcional de un formulario (descripción, mensaje, fechas, indicaciones) va plegado en un `details` con un texto azul de 44px de alto y su chevrón: «Agregar una descripción (opcional)». Los grupos de un formulario largo se titulan con una leyenda de 17px/700.
 
 ### States
 - **Sin señal**: franja en lavado de precaución: "Sin señal. Mostramos los últimos datos guardados…".
