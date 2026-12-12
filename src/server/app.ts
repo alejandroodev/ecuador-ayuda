@@ -20,7 +20,7 @@ import { reportRoutes, verificationRoutes } from './routes/moderation.js';
 import { orgRoutes } from './routes/organizations.js';
 import { pointRoutes, volunteerRoutes } from './routes/community.js';
 import { conversationRoutes, notificationRoutes } from './routes/messages.js';
-import { adminRoutes, catalogRoutes, mapRoutes, myRoutes, statsRoutes } from './routes/platform.js';
+import { adminRoutes, catalogRoutes, mapRoutes, myRoutes, statsRoutes, zoneRoutes } from './routes/platform.js';
 
 export interface AppDeps {
   db: Db;
@@ -88,6 +88,7 @@ export function createApp(resolve: DepsResolver) {
   api.route('/conversations', conversationRoutes);
   api.route('/notifications', notificationRoutes);
   api.route('/stats', statsRoutes);
+  api.route('/zones', zoneRoutes);
   api.route('/map', mapRoutes);
   api.route('/my', myRoutes);
   api.route('/admin', adminRoutes);

@@ -39,7 +39,7 @@ export function inicioView({ root }: ViewContext) {
             <div data-now></div>
           </section>
           <section class="card flush" aria-labelledby="h-prov">
-            <h2 class="sec-title" id="h-prov">Dónde falta más</h2>
+            <h2 class="sec-title" id="h-prov">Dónde falta más<a href="#/zonas">Por zona</a></h2>
             <div data-prov></div>
           </section>
           <section class="card flush" aria-labelledby="h-org">
@@ -115,20 +115,22 @@ export function inicioView({ root }: ViewContext) {
           ${row('users', 'Voluntarios', s.volunteers)}
         </ul>`,
       );
-      const top = s.by_province.filter((p) => p.open > 0).slice(0, 5);
-      mount(
-        provBox,
-        top.length
-          ? html`<ul class="rows">${top.map(
-              (p) => html`<li><a class="row-link compact" href="#/necesidades?province=${p.province_code}">
-                <span class="row-main"><span class="row-title">${provinceName(p.province_code)}</span>
-                  <span class="row-sub">${p.critical ? `${p.critical} críticas · ` : ''}${p.donations} donaciones disponibles</span></span>
-                <span class="row-end num"><b>${fmtNum(p.open)}</b> abiertas</span>${icon('chevron', 'chev')}</a></li>`,
-            )}</ul>`
-          : html`<p class="pad muted">Sin necesidades abiertas por ahora.</p>`,
-      );
     },
     5,
+  );
+  // Dónde falta más, por cantón: cada zona lleva a ayudar a varias necesidades de una vez.
+  loadInto(
+    provBox,
+    async () => {
+      const m = await import('./zonas');
+      return { rows: m.zoneRow, zones: (await m.loadZones()).items.slice(0, 4) };
+    },
+    ({ rows, zones }) =>
+      mount(
+        provBox,
+        zones.length ? html`<ul class="rows">${zones.map(rows)}</ul>` : html`<p class="pad muted">Sin necesidades abiertas por ahora.</p>`,
+      ),
+    3,
   );
 
   const orgBox = $('[data-org]', root)!;

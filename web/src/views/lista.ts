@@ -23,7 +23,7 @@ function listView({ root, query }: ViewContext, kind: 'need' | 'donation') {
     html`${pageHead(
         isNeed ? 'Necesidades' : 'Donaciones',
         isNeed ? 'Lo que hace falta en cada zona. Entra a una para ofrecer ayuda.' : 'Lo que personas y organizaciones pueden dar. Si gestionas una necesidad, puedes pedirlo.',
-        html`<a class="btn btn-primary" href="#/publicar/${isNeed ? 'necesidad' : 'donacion'}">${icon('plus')} ${isNeed ? 'Publicar necesidad' : 'Publicar donación'}</a>`,
+        html`<div class="btn-row">${isNeed ? html`<a class="btn btn-secondary" href="#/zonas">${icon('pin')} Por zona</a>` : ''}<a class="btn btn-primary" href="#/publicar/${isNeed ? 'necesidad' : 'donacion'}">${icon('plus')} ${isNeed ? 'Publicar necesidad' : 'Publicar donación'}</a></div>`,
       )}
       <form class="card filters-card" data-filters role="search">
         <div class="field search-field">

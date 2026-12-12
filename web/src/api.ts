@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 // Las listas públicas van sin enlaces de gestión: así el service worker puede guardarlas para usarlas sin señal.
-const PUBLIC_GET = /^\/(?:(?:needs|donations)(?:\?|$)|map|stats|catalog|points|organizations|config|track)/;
+const PUBLIC_GET = /^\/(?:(?:needs|donations)(?:\?|$)|map|stats|zones|catalog|points|organizations|config|track)/;
 
 export interface RequestOpts {
   /** Clave de envío: si se reintenta con la misma, el servidor no repite la acción (ver sendKey). */

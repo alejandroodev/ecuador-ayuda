@@ -419,6 +419,33 @@ a.row-title:hover { text-decoration: underline; }
 .pick-result.other { color: var(--accent-text); font-weight: 600; }
 .pick-result.other svg { stroke: currentColor; }
 
+/* Por zona: lo que falta en la zona, necesidades por barrio y la barra de lo elegido. */
+.fact-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.rows > .fact-line:first-child { border-top: 0; }
+.fact-line > svg { width: 20px; height: 20px; fill: none; stroke: var(--ink-3); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; grid-row: span 2; align-self: start; margin-top: 2px; }
+.fact-line > b { font-size: 15px; text-align: right; }
+.fact-line > .muted { grid-column: 2 / span 2; margin-top: -4px; }
+.zone-form { display: grid; gap: 16px; }
+/* En escritorio, una columna de lectura cómoda como los formularios. */
+.zone-form, .zone-missing { width: 100%; max-width: 720px; }
+.zone-intro { max-width: 62ch; }
+.zone-loc { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--ink-2); margin-top: 4px; }
+.zone-loc svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.zone-need { display: grid; gap: 8px; border: 2px solid transparent; transition: border-color 0.15s; }
+.zone-need.is-chosen { border-color: var(--accent); }
+.zone-need-head { display: grid; gap: 4px; }
+.zone-need-head .row-tags { margin-top: 0; }
+.zone-need .offer-line:first-child { border-top: 0; }
+.zone-need .btn-ghost { margin-left: -10px; }
+.zone-bar {
+  position: sticky; bottom: calc(69px + env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px;
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+}
+@media (min-width: 960px) { .zone-bar { bottom: 16px; } }
+.zone-bar-text { display: grid; line-height: 1.3; min-width: 0; }
+.zone-bar-text span { font-size: 14px; color: var(--ink-3); }
+
 /* Repetir una publicación anterior. */
 .repeat { display: grid; gap: 8px; }
 .repeat-list { display: grid; gap: 8px; }

@@ -263,6 +263,114 @@ commitmentRoutes.post('/offer', async (c) => {
   return c.json({ donation_id: donationId, manage_token: token, ids: proposal.ids }, 201);
 });
 
+// Ayudar a varias necesidades de una zona en un solo envío: se crea una donación con lo que se da
+// (sumado por producto y unidad) y una propuesta para cada necesidad. Cada quien acepta lo suyo.
+const offerManySchema = offerSchema.omit({ need_id: true, lines: true }).extend({
+  offers: z
+    .array(z.object({ need_id: idSchema, lines: z.array(z.object({ need_item_id: idSchema, qty: qtySchema })).min(1).max(20) }))
+    .min(1)
+    .max(10),
+});
+
+commitmentRoutes.post('/offer-many', async (c) => {
+  const db = c.get('db');
+  await rateLimit(c, 'ofrecer', 20, 3600);
+  const b = await readPublicForm(c, offerManySchema);
+  if (!b) return c.json({ donation_id: newId(), ids: [] }, 201);
+  await verifyTurnstile(c, b.turnstile_token);
+  checkPlace(b);
+  const actor = await getActor(c);
+  if (b.org_id && !actor.orgs.has(b.org_id)) fail(403, 'Solo los miembros de la organización pueden ofrecer en su nombre.');
+  if (new Set(b.offers.map((o) => o.need_id)).size !== b.offers.length) fail(400, 'Hay una necesidad repetida.');
+
+  const needs: Row[] = [];
+  const needItems = new Map<string, Row>();
+  for (const o of b.offers) {
+    const need = await loadNeed(db, o.need_id);
+    if (!need) fail(404, 'No encontramos una de las necesidades. Recarga la página.');
+    if (ownsPub(actor, need!)) fail(400, `«${String(need!.title)}» es tuya: no puedes ofrecerte ayuda a ti mismo.`);
+    needs.push(need!);
+    for (const r of await db.all<Row>('SELECT * FROM need_items WHERE need_id = ?', [o.need_id])) needItems.set(String(r.id), r);
+  }
+
+  const now = nowIso();
+  const donationId = newId();
+  const token = actor.user ? null : newManageToken();
+  const donation: Row = {
+    id: donationId,
+    title: (b.title ?? `Aporte para: ${needs.length === 1 ? String(needs[0].title) : `${needs.length} necesidades`}`).slice(0, 120),
+    description: '',
+    province_code: b.province_code,
+    canton_code: b.canton_code,
+    locality: b.locality ?? '',
+    address: '',
+    lat: b.lat ?? null,
+    lng: b.lng ?? null,
+    delivery_mode: b.delivery_mode,
+    available_until: b.available_until ?? null,
+    status: 'disponible',
+    verification_status: 'sin_verificar',
+    hidden: 0,
+    owner_user_id: actor.user?.id ?? null,
+    org_id: b.org_id ?? null,
+    manage_token_hash: token ? await sha256Hex(token) : null,
+    contact_name: b.contact_name,
+    contact_phone: b.contact_phone,
+    share_contact: b.share_contact ? 1 : 0,
+    confirmed_at: now,
+    created_at: now,
+    updated_at: now,
+  };
+  const { verification_status: _v, hidden: _h, ...donationInsert } = donation;
+  const stmts: Statement[] = [insertStmt('donations', donationInsert as Record<string, string | number | null>)];
+
+  // Un producto de la donación por producto y unidad: 100 litros de agua para una necesidad y 200
+  // para otra son 300 litros que se reparten.
+  const donationItems = new Map<string, Row>();
+  const keyOf = (ni: Row) => `${ni.product_id ?? String(ni.label).trim().toLowerCase()}|${ni.unit}`;
+  for (const o of b.offers) {
+    for (const l of o.lines) {
+      const ni = needItems.get(l.need_item_id);
+      if (!ni || ni.need_id !== o.need_id) fail(400, 'Uno de los productos no pertenece a su necesidad.');
+      const k = keyOf(ni!);
+      const di = donationItems.get(k);
+      if (di) di.qty_available = n(di.qty_available) + l.qty;
+      else
+        donationItems.set(k, {
+          id: newId(),
+          donation_id: donationId,
+          product_id: ni!.product_id ?? null,
+          category: ni!.category,
+          label: ni!.label,
+          unit: ni!.unit,
+          qty_available: l.qty,
+          qty_committed: 0,
+          qty_delivered: 0,
+          sort: donationItems.size,
+        });
+    }
+  }
+  if (donationItems.size > 20) fail(400, 'Son demasiados productos distintos para un solo envío (máximo 20).');
+  const label = actorLabel(actor, 'donation');
+  for (const di of donationItems.values()) {
+    const { qty_committed: _c, qty_delivered: _d, ...ins } = di;
+    stmts.push(insertStmt('donation_items', ins as Record<string, string | number | null>));
+    stmts.push(
+      movementStmt({ kind: 'publicacion', qty: n(di.qty_available), donation_id: donationId, donation_item_id: String(di.id), actor: label, actor_user_id: actor.user?.id }, now),
+    );
+  }
+  const items = [...donationItems.values()];
+  const ids: string[] = [];
+  for (const [i, o] of b.offers.entries()) {
+    const lines = o.lines.map((l) => ({ need_item_id: l.need_item_id, donation_item_id: String(donationItems.get(keyOf(needItems.get(l.need_item_id)!))!.id), qty: l.qty }));
+    const proposal = await buildProposal(db, actor, needs[i], donation, lines, b.message ?? '', 'donante', [], items);
+    stmts.push(...proposal.stmts);
+    ids.push(...proposal.ids);
+  }
+  await runAtomic(db, stmts);
+  return c.json({ donation_id: donationId, manage_token: token, ids }, 201);
+});
+
 // Pedir una donación para una necesidad propia (los productos que falten se agregan a la necesidad).
 commitmentRoutes.post('/request', async (c) => {
   const db = c.get('db');

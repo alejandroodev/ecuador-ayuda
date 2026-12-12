@@ -42,6 +42,63 @@ catalogRoutes.get('/', async (c) => {
   });
 });
 
+// ---------- Zonas (cantones) ----------
+// Dónde falta y qué falta, por cantón: para elegir un sector y ayudar a varias necesidades de una vez.
+// Solo datos públicos: conteos y cantidades, sin nombres ni ubicaciones exactas.
+export const zoneRoutes = new Hono<AppEnv>();
+
+zoneRoutes.get('/', async (c) => {
+  const db = c.get('db');
+  await maybeMaintain(db);
+  const province = c.req.query('province');
+  const pf = province && /^\d{2}$/.test(province) ? ' AND p.province_code = ?' : '';
+  const pp = pf ? [province!] : [];
+  const zones = await db.all<Row>(
+    `SELECT p.province_code, p.canton_code, CAST(COUNT(*) AS INTEGER) AS needs,
+       CAST(SUM(CASE WHEN p.urgency = 'critica' THEN 1 ELSE 0 END) AS INTEGER) AS critical,
+       CAST(SUM(CASE WHEN p.urgency = 'alta' THEN 1 ELSE 0 END) AS INTEGER) AS high,
+       CAST(SUM(COALESCE(p.people_count, 0)) AS INTEGER) AS people,
+       MAX(p.created_at) AS last_at
+     FROM needs p WHERE ${PUBLIC_WHERE} AND ${OPEN_NEEDS}${pf}
+     GROUP BY p.province_code, p.canton_code`,
+    pp,
+  );
+  // Lo que falta en cada cantón, sumado por producto y unidad (no se suman litros con kits).
+  const items = await db.all<Row>(
+    `SELECT p.province_code, p.canton_code, i.product_id, MIN(i.label) AS label, MIN(i.category) AS category, i.unit,
+       CAST(SUM(i.qty_requested - i.qty_committed - i.qty_received) AS INTEGER) AS pending,
+       CAST(COUNT(DISTINCT p.id) AS INTEGER) AS needs
+     FROM need_items i JOIN needs p ON p.id = i.need_id
+     WHERE ${PUBLIC_WHERE} AND ${OPEN_NEEDS}${pf} AND i.qty_requested - i.qty_committed - i.qty_received > 0
+     GROUP BY p.province_code, p.canton_code, COALESCE(i.product_id, LOWER(i.label)), i.product_id, i.unit`,
+    pp,
+  );
+  const byZone = new Map<string, Row[]>();
+  for (const it of items) {
+    const k = `${it.canton_code}`;
+    if (!byZone.has(k)) byZone.set(k, []);
+    byZone.get(k)!.push(it);
+  }
+  const out = zones
+    .map((z) => ({
+      province_code: String(z.province_code),
+      canton_code: String(z.canton_code),
+      needs: int(z.needs),
+      critical: int(z.critical),
+      high: int(z.high),
+      people: int(z.people),
+      last_at: z.last_at,
+      // Lo que más necesidades piden primero.
+      items: (byZone.get(String(z.canton_code)) ?? [])
+        .sort((a, b) => int(b.needs) - int(a.needs) || int(b.pending) - int(a.pending))
+        .slice(0, 6)
+        .map((it) => ({ product_id: it.product_id ?? null, label: it.label, category: it.category, unit: it.unit, pending: int(it.pending), needs: int(it.needs) })),
+    }))
+    .sort((a, b) => b.critical - a.critical || b.high - a.high || b.needs - a.needs);
+  c.header('Cache-Control', 'public, max-age=60');
+  return c.json({ items: out });
+});
+
 // ---------- Estadísticas públicas ----------
 // Solo cuenta como "recibido" lo que confirmó quien recibe (movimientos de recepción).
 export const statsRoutes = new Hono<AppEnv>();

@@ -753,6 +753,55 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
       expect((await call('POST', '/api/needs', body, { headers: { 'idempotency-key': 'corta' } })).status).toBe(400);
     });
 
+    it('por zona: resumen del cantón y ayudar a varias necesidades en un solo envío', async () => {
+      const zoneNeed = (title: string, items: unknown[], urgency = 'alta') =>
+        expectCall(201, 'POST', '/api/needs', needBody({ title, province_code: '09', canton_code: '0907', locality: 'Barrio El Recreo', urgency, items }));
+      const a = await zoneNeed('Agua para el comedor', [{ product_id: 'agua-potable', unit: 'litros', qty: 100 }, { product_id: 'mantas', unit: 'unidades', qty: 10 }], 'critica');
+      const b = await zoneNeed('Agua y arroz para la guardería', [{ product_id: 'agua-potable', unit: 'litros', qty: 200 }, { product_id: 'arroz', unit: 'kg', qty: 40 }]);
+
+      // Resumen público del cantón: conteos y lo que falta sumado por producto y unidad, sin datos personales.
+      const zones = await expectCall(200, 'GET', '/api/zones?province=09');
+      const duran = zones.items.find((z: Json) => z.canton_code === '0907');
+      expect(duran.needs).toBe(2);
+      expect(duran.critical).toBe(1);
+      const water = duran.items.find((i: Json) => i.product_id === 'agua-potable');
+      expect(water).toMatchObject({ unit: 'litros', pending: 300, needs: 2 });
+      expect(JSON.stringify(zones)).not.toContain(NEED_PHONE);
+      expect(JSON.stringify(zones)).not.toContain(NEED_NAME);
+
+      const na = await expectCall(200, 'GET', `/api/needs/${a.id}`);
+      const nb = await expectCall(200, 'GET', `/api/needs/${b.id}`);
+      const item = (n: Json, id: string) => n.items.find((i: Json) => i.product_id === id).id;
+      const donor = { province_code: '09', canton_code: '0901', delivery_mode: 'entrega', contact_name: DONOR_NAME, contact_phone: DONOR_PHONE, share_contact: false, consent: true };
+      const r = await expectCall(201, 'POST', '/api/commitments/offer-many', {
+        ...donor,
+        title: 'Aporte para Durán',
+        offers: [
+          { need_id: a.id, lines: [{ need_item_id: item(na, 'agua-potable'), qty: 100 }, { need_item_id: item(na, 'mantas'), qty: 10 }] },
+          { need_id: b.id, lines: [{ need_item_id: item(nb, 'agua-potable'), qty: 150 }] },
+        ],
+      });
+      expect(r.ids).toHaveLength(3);
+      expect(r.manage_token).toBeTruthy();
+      // Una sola donación: el agua se suma (100 + 150) y se reparte entre las dos necesidades.
+      const m = await expectCall(200, 'GET', `/api/donations/${r.donation_id}/manage`, undefined, { tokens: [r.manage_token] });
+      const water2 = m.pub.items.find((i: Json) => i.product_id === 'agua-potable');
+      expect(water2.qty_available).toBe(250);
+      expect(m.pub.items).toHaveLength(2);
+      expect(m.commitments.filter((cm: Json) => cm.status === 'propuesto')).toHaveLength(3);
+      // Cada necesidad recibe solo lo suyo para aceptar.
+      const ma = await expectCall(200, 'GET', `/api/needs/${a.id}/manage`, undefined, { tokens: [a.manage_token] });
+      expect(ma.commitments).toHaveLength(2);
+      const accepted = ma.commitments.find((cm: Json) => cm.need_item_label === 'Agua potable');
+      await expectCall(200, 'POST', `/api/commitments/${accepted.id}/accept`, { qty: 100 }, { tokens: [a.manage_token] });
+
+      // No se puede repetir una necesidad, pedir más de lo que falta ni ofrecerse a uno mismo.
+      const again = { ...donor, offers: [{ need_id: a.id, lines: [{ need_item_id: item(na, 'mantas'), qty: 1 }] }] };
+      expect((await call('POST', '/api/commitments/offer-many', { ...donor, offers: [again.offers[0], again.offers[0]] })).status).toBe(400);
+      expect((await call('POST', '/api/commitments/offer-many', { ...donor, offers: [{ need_id: b.id, lines: [{ need_item_id: item(nb, 'arroz'), qty: 41 }] }] })).status).toBe(409);
+      expect((await call('POST', '/api/commitments/offer-many', again, { tokens: [a.manage_token] })).status).toBe(400);
+    });
+
     it('eliminar la cuenta anonimiza los datos personales (LOPDP)', async () => {
       await register('temporal', 'Tomás Temporal', 'temporal@ejemplo.test');
       const nt = (await expectCall(201, 'POST', '/api/needs', needBody({ title: 'Necesidad temporal', contact_name: 'Tomás Temporal', contact_phone: '0955555555' }), { as: 'temporal' })).id;

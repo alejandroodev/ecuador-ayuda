@@ -25,6 +25,7 @@ import {
   verificationTag,
   verifyPanel,
 } from '../components';
+import { placeLabel } from '../../../src/shared/territory';
 import { state } from '../state';
 import { navigate, type ViewContext } from '../router';
 
@@ -59,7 +60,8 @@ function fichaView({ root, params }: ViewContext, kind: 'need' | 'donation') {
         ? html`<p class="muted">${isNeed ? 'Esta necesidad ya no recibe ofrecimientos.' : 'Esta donación ya no está disponible.'}</p>`
         : isNeed
           ? html`<a class="btn btn-primary btn-block" href="#/ofrecer/${p.id}">${icon('heart')} Quiero ayudar</a>
-              <p class="hint">Eliges qué y cuánto das. Quien publicó acepta lo que le sirve y coordinan la entrega.</p>`
+              <p class="hint">Eliges qué y cuánto das. Quien publicó acepta lo que le sirve y coordinan la entrega.</p>
+              <a class="btn btn-ghost btn-sm" href="#/zona/${p.province_code}/${p.canton_code}">${icon('pin')} Ayudar también a otras en ${placeLabel(p.province_code, p.canton_code).split(',')[0]}</a>`
           : html`<a class="btn btn-primary btn-block" href="#/pedir/${p.id}">${icon('hand')} Pedir para mi necesidad</a>
               <p class="hint">Necesitas tener publicada una necesidad (con cuenta o con su enlace de gestión).</p>`;
 

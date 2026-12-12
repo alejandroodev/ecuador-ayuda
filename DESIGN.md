@@ -392,6 +392,9 @@ Miniaturas cuadradas de 96px (132px desde 600px), radio 12, `object-fit: cover`,
 ### Inputs
 48px, filete fuerte, radio 12, 16px. Foco: borde azul y halo de 3px lavado azul; error: borde rojo y mensaje en rojo. Opciones como píldoras de 44px que, elegidas, pasan a azul con texto blanco.
 
+### Zones (Por zona)
+Una zona es un cantón. **Por zona** lista los cantones con necesidades abiertas (filas con el pin, «3 necesidades · 97 personas», «Falta: agua potable (400 litros)…» y una etiqueta de urgencia con su palabra), ordenados por críticas, altas y cantidad; el inicio muestra las 4 primeras en «Dónde falta más». **La zona** abre con «Lo que falta en la zona» (por producto y unidad, con cuántas necesidades lo piden) y «Compartir la zona» por WhatsApp; debajo, las necesidades agrupadas por parroquia o barrio, cada una en su tarjeta con sus cantidades y «Dar todo lo que falta aquí». La tarjeta elegida toma un borde azul de 2px y una barra flotante abajo dice «Ayudas a 2 necesidades · 4 productos» con «Continuar». El segundo paso es «Revisa y envía»: lo que das a cada necesidad (con «Cambiar»), la foto y los datos de quien da; se envía una sola vez y crea una donación repartida entre todas. En escritorio, la zona se limita a 720px.
+
 ### Optional Disclosure
 Lo opcional de un formulario (descripción, mensaje, fechas, indicaciones) va plegado en un `details` con un texto azul de 44px de alto y su chevrón: «Agregar una descripción (opcional)». Los grupos de un formulario largo se titulan con una leyenda de 17px/700.
 

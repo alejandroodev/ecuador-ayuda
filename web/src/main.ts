@@ -20,6 +20,7 @@ const organizaciones = () => import('./views/organizaciones');
 const entrega = () => import('./views/entrega');
 const centro = () => import('./views/centro');
 const mensajes = () => import('./views/mensajes');
+const zonas = () => import('./views/zonas');
 const cuenta = () => import('./views/cuenta');
 
 route('/', 'inicio', '', inicioView);
@@ -27,6 +28,8 @@ route('/mapa', 'mapa', 'Mapa', lazy(() => import('./views/mapa'), (m) => m.mapaV
 route('/necesidades', 'necesidades', 'Necesidades', necesidadesView);
 route('/donaciones', 'donaciones', 'Donaciones', donacionesView);
 route('/necesidad/:id', 'necesidades', 'Necesidad', necesidadView);
+route('/zonas', 'necesidades', 'Por zona', lazy(zonas, (m) => m.zonasView));
+route('/zona/:prov/:canton', 'necesidades', 'Zona', lazy(zonas, (m) => m.zonaView));
 route('/donacion/:id', 'donaciones', 'Donación', donacionView);
 route('/publicar', 'publicar', 'Publicar', lazy(publicar, (m) => m.publicarView));
 route('/publicar/necesidad', 'publicar', 'Publicar una necesidad', lazy(publicar, (m) => m.publicarNecesidadView));
