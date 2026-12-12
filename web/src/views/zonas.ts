@@ -4,7 +4,8 @@ import { MAX_PHOTOS, needsPhoto } from '../../../src/shared/constants';
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, fmtNum, html, listen, mount, on, timeAgo, toast, whatsappUrl, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, ApiError, sendKey, type Given, type MyInventory, type Pub, type PubItem } from '../api';
+import { api, ApiError, sendKey, type Call, type Given, type MyInventory, type Pub, type PubItem } from '../api';
+import { callRow } from '../calls';
 import { givenRow } from '../given';
 import {
   backLink,
@@ -91,6 +92,26 @@ export function zonasView({ root, query }: ViewContext) {
 }
 
 // ---------- Una zona: sus necesidades y ayudar a varias ----------
+/** Llamados de la zona (mingas, manos, repartos). Solo se muestra si hay alguno. */
+function loadCalls(root: HTMLElement, prov: string, canton: string) {
+  const sec = $<HTMLElement>('[data-zone-calls]', root);
+  if (!sec) return;
+  api
+    .get<{ items: Call[] }>(`/calls?province=${prov}&canton=${canton}&limit=6`)
+    .then((r) => {
+      if (!r.items.length) return;
+      mount($('[data-calls-list]', sec)!, html`<ul class="rows">${r.items.map(callRow)}</ul>`);
+      sec.hidden = false;
+    })
+    .catch(() => undefined);
+}
+
+const callsSection = (prov: string, canton: string): Html =>
+  html`<section class="card flush" aria-labelledby="h-zcalls" data-zone-calls hidden>
+    <h2 class="sec-title" id="h-zcalls">Llamados en esta zona<a href="#/llamar?prov=${prov}&canton=${canton}">Hacer un llamado</a></h2>
+    <div data-calls-list></div>
+  </section>`;
+
 /** "Ya se entregó aquí" en la zona (30 días): marcas y entregas confirmadas. Se carga aparte, sin frenar la página. */
 function givenSection(prov: string, canton: string): Html {
   return html`<section class="card flush" aria-labelledby="h-given">
@@ -166,8 +187,10 @@ export async function zonaView({ root, params }: ViewContext) {
       root,
       html`${backLink('#/zonas', 'Zonas')}${pageHead(name)}
         ${emptyState('check', 'No hay necesidades abiertas en esta zona', ownCount ? 'Solo están las tuyas, que se gestionan desde «Mi espacio».' : 'Mira otras zonas o vuelve más tarde.', html`<a class="btn btn-secondary btn-sm" href="#/zonas">Ver otras zonas</a>`)}
+        ${callsSection(prov, canton)}
         ${givenSection(prov, canton)}`,
     );
+    loadCalls(root, prov, canton);
     loadGiven(root, prov, canton);
     return;
   }
@@ -197,6 +220,7 @@ export async function zonaView({ root, params }: ViewContext) {
             <span class="muted small">${t.needs === 1 ? '1 necesidad' : `${t.needs} necesidades`}</span></li>`,
         )}</ul>
       </section>
+      ${callsSection(prov, canton)}
       ${givenSection(prov, canton)}
       <form class="zone-form" data-zone-help novalidate>
         <div class="stack" data-phase="pick">
@@ -320,6 +344,7 @@ export async function zonaView({ root, params }: ViewContext) {
     }
   };
 
+  loadCalls(root, prov, canton);
   loadGiven(root, prov, canton);
   const offs = [
     bindCopy(root),

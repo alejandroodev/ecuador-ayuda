@@ -69,6 +69,20 @@ export function transitMarker(lat: number, lng: number) {
   });
 }
 
+/** Llamado (minga, manos, reparto): píldora magenta con el ícono del tipo. */
+export function callMarker(lat: number, lng: number, iconName: string, title: string) {
+  return L.marker([lat, lng], {
+    title,
+    icon: L.divIcon({
+      className: '',
+      html: `<div class="mk mk-call">${icon(iconName).__html}</div>`,
+      iconSize: [32, 22],
+      iconAnchor: [16, 11],
+      popupAnchor: [0, -11],
+    }),
+  });
+}
+
 /** Ya se entregó ayuda aquí: rombo con una caja. */
 export function givenMarker(lat: number, lng: number, approx: boolean, title: string) {
   return L.marker([lat, lng], {

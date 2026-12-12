@@ -581,6 +581,39 @@ export interface MapData {
   points: Point[];
   deliveries: { need_id: string; status: string; lat: number; lng: number; approx: boolean }[];
   given?: Given[];
+  calls?: Call[];
+}
+
+/** Un llamado: minga de limpieza, se necesitan manos, reparto u otro. */
+export interface Call {
+  id: string;
+  kind: string;
+  title: string;
+  description: string;
+  province_code: string;
+  canton_code: string;
+  locality: string;
+  meeting_point: string;
+  lat: number;
+  lng: number;
+  starts_at: string;
+  ends_at: string | null;
+  people_needed: number | null;
+  going: number;
+  bring: string[];
+  categories: string[];
+  for_whom: string;
+  by_label: string;
+  contact_phone: string;
+  status: 'abierto' | 'completo' | 'cancelado';
+  status_note: string;
+}
+
+export interface CallDetail extends Call {
+  ended: boolean;
+  hidden: boolean;
+  created_at: string;
+  can_manage: boolean;
 }
 
 /** Dónde ya se entregó ayuda: una marca hecha a mano o una entrega confirmada por quien la recibió. */

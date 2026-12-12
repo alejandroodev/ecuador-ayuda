@@ -131,6 +131,7 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
 
     beforeAll(async () => {
       const db = await makeDb();
+      testDb = db;
       await runMigrations(db, loadMigrationFiles(db.dialect));
       const config = configFromEnv({
         JWT_SECRET: 'secreto-de-pruebas-0123456789abcdef',
@@ -152,6 +153,7 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
     let N2 = ''; // necesidad de una organización
     let N3 = ''; // necesidad del verificador
     let ORG = '';
+    let testDb: Db;
     let D1 = '';
     let D1code = '';
     let D3 = '';
@@ -932,6 +934,74 @@ export function apiSuite(name: string, makeDb: () => Promise<Db>) {
       expect((await call('GET', `/api/marks/${M.id}`)).status).toBe(404);
       expect((await call('GET', `/api/files/${photo}`)).status).toBe(403);
       expect((await expectCall(200, 'GET', '/api/marks?province=09&canton=0910')).items.map((g: Json) => g.source)).toEqual(['entrega']);
+    });
+
+    it('llamados: minga con «Voy» por teléfono, reparto, mapa, completo, cancelado, vencido y denuncia', async () => {
+      const at = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
+      const minga = {
+        kind: 'limpieza', title: 'Minga para sacar el lodo de la escuela', province_code: '09', canton_code: '0912', locality: 'Barrio Lindo',
+        meeting_point: 'Frente a la Escuela Fiscal 23', lat: -2.123456, lng: -79.654321, starts_at: at(20), ends_at: at(24),
+        people_needed: 20, bring: ['botas', 'palas', 'guantes'], by_label: 'Junta del barrio', contact_phone: '',
+      };
+      // Validación.
+      expect((await call('POST', '/api/calls', { ...minga, title: 'Hoy' })).status).toBe(400);
+      expect((await call('POST', '/api/calls', { ...minga, meeting_point: '' })).status).toBe(400);
+      expect((await call('POST', '/api/calls', { ...minga, starts_at: at(-30), ends_at: null })).status).toBe(400);
+      expect((await call('POST', '/api/calls', { ...minga, starts_at: at(24 * 70), ends_at: null })).status).toBe(400);
+      expect((await call('POST', '/api/calls', { ...minga, ends_at: at(19) })).status).toBe(400);
+      expect((await call('POST', '/api/calls', { ...minga, kind: 'reparto' })).status).toBe(400);
+
+      const C = await expectCall(201, 'POST', '/api/calls', minga);
+      expect(C.manage_token).toBeTruthy();
+      const pub = await expectCall(200, 'GET', `/api/calls/${C.id}`);
+      // El punto de encuentro es público y exacto; no hay teléfono si no se escribió.
+      expect(pub).toMatchObject({ lat: -2.123456, lng: -79.654321, meeting_point: 'Frente a la Escuela Fiscal 23', going: 0, people_needed: 20, bring: ['botas', 'palas', 'guantes'], status: 'abierto', can_manage: false, contact_phone: '' });
+
+      // «Voy», por teléfono: cambiar cuántos van no suma dos veces.
+      const devA = 'telefono-a-0123456789';
+      const devB = 'telefono-b-0123456789';
+      expect((await call('POST', `/api/calls/${C.id}/going`, { device: 'corto', people: 1 })).status).toBe(400);
+      expect((await expectCall(200, 'POST', `/api/calls/${C.id}/going`, { device: devA, people: 3 })).going).toBe(3);
+      expect((await expectCall(200, 'POST', `/api/calls/${C.id}/going`, { device: devA, people: 2 })).going).toBe(2);
+      expect((await expectCall(200, 'POST', `/api/calls/${C.id}/going`, { device: devB, people: 1 })).going).toBe(3);
+      expect((await expectCall(200, 'POST', `/api/calls/${C.id}/not-going`, { device: devA })).going).toBe(1);
+
+      // Un reparto: qué se reparte, sin «Voy». Con cuenta, sin enlace. Con teléfono publicado.
+      const R = await expectCall(201, 'POST', '/api/calls', { ...minga, kind: 'reparto', title: 'Reparto de kits en la casa comunal', categories: ['alimentacion'], for_whom: 'Familias del sector', people_needed: 50, bring: ['botas'], contact_phone: '0990001111', starts_at: at(2), ends_at: null }, { as: 'donante' });
+      expect(R.manage_token).toBeNull();
+      const rep = await expectCall(200, 'GET', `/api/calls/${R.id}`, undefined, { as: 'donante' });
+      expect(rep).toMatchObject({ categories: ['alimentacion'], for_whom: 'Familias del sector', people_needed: null, bring: [], contact_phone: '0990001111', can_manage: true });
+      expect((await call('POST', `/api/calls/${R.id}/going`, { device: devA, people: 1 })).status).toBe(409);
+
+      // Lista y mapa: los más próximos primero.
+      const listed = await expectCall(200, 'GET', '/api/calls?province=09&canton=0912');
+      expect(listed.items.map((x: Json) => x.id)).toEqual([R.id, C.id]);
+      expect((await expectCall(200, 'GET', '/api/calls?canton=0912&kind=limpieza')).items.map((x: Json) => x.id)).toEqual([C.id]);
+      expect((await expectCall(200, 'GET', '/api/map?layers=calls&canton=0912')).calls.length).toBe(2);
+
+      // Quien convoca: ya hay suficiente gente; luego lo cancela con el motivo.
+      expect((await call('POST', `/api/calls/${C.id}/status`, { status: 'completo' }, { as: 'otro' })).status).toBe(403);
+      await expectCall(200, 'POST', `/api/calls/${C.id}/status`, { status: 'completo' }, { tokens: [C.manage_token] });
+      expect((await expectCall(200, 'GET', `/api/calls/${C.id}`)).status).toBe('completo');
+      expect((await call('POST', `/api/calls/${C.id}/status`, { status: 'cancelado' }, { tokens: [C.manage_token] })).status).toBe(400);
+      await expectCall(200, 'POST', `/api/calls/${C.id}/status`, { status: 'cancelado', note: 'Se suspende por la lluvia' }, { tokens: [C.manage_token] });
+      expect((await call('POST', `/api/calls/${C.id}/going`, { device: devB, people: 1 })).status).toBe(409);
+      // Cancelado: fuera del mapa y de la lista normal, pero se ve en la lista con cancelados.
+      expect((await expectCall(200, 'GET', '/api/map?layers=calls&canton=0912')).calls.map((x: Json) => x.id)).toEqual([R.id]);
+      expect((await expectCall(200, 'GET', '/api/calls?canton=0912&cancelled=1')).items.find((x: Json) => x.id === C.id)).toMatchObject({ status: 'cancelado', status_note: 'Se suspende por la lluvia' });
+
+      // Vencido: deja de verse solo.
+      await testDb.run('UPDATE calls SET visible_until = ? WHERE id = ?', [at(-1), R.id]);
+      expect((await expectCall(200, 'GET', '/api/calls?canton=0912')).items).toEqual([]);
+      expect((await expectCall(200, 'GET', `/api/calls/${R.id}`)).ended).toBe(true);
+
+      // Denuncia: coordinación lo oculta.
+      const D = await expectCall(201, 'POST', '/api/calls', { ...minga, title: 'Llamado falso de prueba', starts_at: at(5), ends_at: null });
+      await expectCall(201, 'POST', '/api/reports', { entity_type: 'call', entity_id: D.id, reason: 'datos_falsos' });
+      const rr = (await expectCall(200, 'GET', '/api/reports', undefined, { as: 'verif' })).items.find((r: Json) => r.entity_id === D.id);
+      expect(rr.entity_title).toBe('Llamado falso de prueba');
+      await expectCall(200, 'PATCH', `/api/reports/${rr.id}`, { status: 'resuelta', hide: true }, { as: 'verif' });
+      expect((await call('GET', `/api/calls/${D.id}`)).status).toBe(404);
     });
 
     it('eliminar la cuenta anonimiza los datos personales (LOPDP)', async () => {

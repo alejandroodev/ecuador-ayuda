@@ -5,7 +5,7 @@ export type PubKind = 'need' | 'donation';
 
 export interface ManageLink {
   /** mark: una marca de entrega hecha sin cuenta (se puede quitar del mapa desde este teléfono). */
-  kind: PubKind | 'mark';
+  kind: PubKind | 'mark' | 'call';
   id: string;
   token: string;
   title: string;

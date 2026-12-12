@@ -13,7 +13,7 @@ const PAGE_WAIT_MS = 3000;
 const SHELL = ['/', '/manifest.webmanifest'];
 // Solo lecturas públicas: listados, fichas, mapa, catálogo, estadísticas, centros, organizaciones y seguimiento.
 const PUBLIC_API = [
-  /^\/api\/(config|catalog|stats|zones|map|points|organizations|needs|donations|track|marks)(\/[^/]+)?$/,
+  /^\/api\/(config|catalog|stats|zones|map|points|organizations|needs|donations|track|marks|calls)(\/[^/]+)?$/,
   /^\/api\/(needs|donations)\/[^/]+\/matches$/,
 ];
 

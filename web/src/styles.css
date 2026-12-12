@@ -40,6 +40,10 @@
   --mk-transit: #7c3aed;
   --mk-point: #334155;
   --mk-given: #0f766e;
+  /* Llamados (mingas, manos, repartos): magenta propio, no se confunde con la urgencia. */
+  --mk-call: #be185d;
+  --call-soft: #fce7f3;
+  --call-text: #9d174d;
 
   --radius: 16px;
   --radius-sm: 10px;
@@ -77,6 +81,9 @@
     --urg-baja: #94a3b8;
     --mk-point: #475569;
     --mk-given: #0d9488;
+    --mk-call: #db2777;
+    --call-soft: #3a1226;
+    --call-text: #f9a8d4;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.25);
     --shadow-lg: 0 8px 28px rgb(0 0 0 / 0.45);
   }
@@ -254,6 +261,7 @@ a.row-title:hover { text-decoration: underline; }
 .tag.warn { background: var(--warn-soft); color: var(--warn-text); border-color: transparent; }
 .tag.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .tag.blue { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+.tag.call { background: var(--call-soft); color: var(--call-text); border-color: transparent; }
 .tag svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .tag.urg-critica { background: var(--urg-critica); color: #fff; border-color: transparent; }
 .tag.urg-alta { background: var(--urg-alta-soft); color: var(--urg-alta-text); border-color: transparent; }
@@ -475,6 +483,28 @@ a.row-title:hover { text-decoration: underline; }
 .done-list .label { color: inherit; }
 .done-list li { color: var(--ink-2); }
 .done-list .inline-ico { color: var(--ok); }
+
+/* Llamados. */
+.ico.ico-call { background: var(--call-soft); color: var(--call-text); }
+.call-when-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.call-when-fields .field:first-child { grid-column: 1 / -1; }
+@media (min-width: 720px) { .call-when-fields { grid-template-columns: 1.4fr 1fr 1fr; } .call-when-fields .field:first-child { grid-column: auto; } }
+.call-n { width: 120px; }
+.call-facts { display: grid; gap: 16px; }
+.call-fact { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; }
+.call-fact > svg { width: 22px; height: 22px; margin-top: 18px; fill: none; stroke: var(--call-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.call-fact .label { display: block; color: var(--ink-3); font-size: 13px; }
+.call-fact b { display: block; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.call-go { display: grid; gap: 10px; }
+.call-stepper { display: grid; grid-template-columns: 44px 72px 44px; gap: 6px; align-items: center; }
+.call-stepper .input { text-align: center; }
+.mark-cats.call-bring li { background: var(--surface-2); border: 1px solid var(--line); }
+.prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.call-filters { display: grid; gap: 10px; margin-bottom: 12px; }
+.call-filters .chips { flex-wrap: nowrap; }
+@media (min-width: 720px) { .call-filters { grid-template-columns: minmax(0, 1fr) 240px; align-items: center; } }
+.notice.bad-notice { background: var(--danger-soft); color: var(--ink); border-color: transparent; }
+.notice.bad-notice > svg { stroke: var(--danger); }
 
 /* Marcar una entrega. */
 .mark-people { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -836,6 +866,7 @@ details.card[open] > summary { margin-bottom: 14px; }
 .lg-donation i { background: var(--mk-donation); border-radius: 3px; }
 .lg-transit i { background: var(--mk-transit); }
 .lg-point i { background: var(--mk-point); border-radius: 50% 50% 50% 0; }
+.lg-calls i { background: var(--mk-call); width: 16px; height: 10px; border-radius: 5px; }
 .lg-given i { background: var(--mk-given); border-radius: 2px; transform: rotate(45deg) scale(0.85); }
 .map-filters { position: relative; }
 .map-filters > summary { list-style: none; }
@@ -871,6 +902,10 @@ details.card[open] > summary { margin-bottom: 14px; }
 .mk-donation { background: var(--mk-donation); border-radius: 6px; width: 24px; height: 24px; }
 .mk-transit { background: var(--mk-transit); border-radius: 8px; width: 26px; height: 26px; }
 .mk-transit svg { width: 15px; height: 15px; }
+/* Llamado: píldora magenta con el ícono del tipo. */
+.mk-call { background: var(--mk-call); width: 32px; height: 22px; border-radius: 11px; }
+.legend .mk-call { width: 24px; height: 16px; }
+.mk-cluster-call { background: var(--mk-call); border-radius: 12px; }
 /* Ya se entregó aquí: rombo verde azulado (forma propia, distinta de la necesidad cubierta). */
 .mk-given { background: var(--mk-given); width: 22px; height: 22px; border-radius: 5px; transform: rotate(45deg); }
 .mk-given svg { transform: rotate(-45deg); width: 12px; height: 12px; }

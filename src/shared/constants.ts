@@ -192,6 +192,31 @@ export const ORG_KIND_LABELS: Labels<OrgKind> = {
 export const ORG_ROLES = ['admin', 'miembro'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
 
+// ---------- Llamados (mingas, manos, repartos) ----------
+export const CALL_KINDS = ['limpieza', 'manos', 'reparto', 'otro'] as const;
+export type CallKind = (typeof CALL_KINDS)[number];
+export const CALL_KIND_LABELS: Labels<CallKind> = {
+  limpieza: 'Minga de limpieza',
+  manos: 'Se necesitan manos',
+  reparto: 'Reparto de ayuda',
+  otro: 'Otro llamado',
+};
+/** Lo que se pide llevar a una minga. */
+export const BRING_ITEMS = ['botas', 'palas', 'guantes', 'escobas', 'baldes', 'mascarilla', 'agua', 'herramientas'] as const;
+export type BringItem = (typeof BRING_ITEMS)[number];
+export const BRING_LABELS: Labels<BringItem> = {
+  botas: 'Botas de caucho',
+  palas: 'Palas',
+  guantes: 'Guantes',
+  escobas: 'Escobas',
+  baldes: 'Baldes',
+  mascarilla: 'Mascarilla',
+  agua: 'Agua para tomar',
+  herramientas: 'Herramientas',
+};
+export const CALL_STATUSES = ['abierto', 'completo', 'cancelado'] as const;
+export type CallStatus = (typeof CALL_STATUSES)[number];
+
 // ---------- Usuarios ----------
 export const ROLES = ['ciudadano', 'verificador', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
@@ -209,7 +234,7 @@ export const REPORT_REASON_LABELS: Labels<ReportReason> = {
   inapropiado: 'Contenido inapropiado',
   otro: 'Otro motivo',
 };
-export const REPORTABLE = ['need', 'donation', 'organization', 'point', 'message', 'user', 'mark'] as const;
+export const REPORTABLE = ['need', 'donation', 'organization', 'point', 'message', 'user', 'mark', 'call'] as const;
 export type ReportableType = (typeof REPORTABLE)[number];
 export const REPORT_STATUSES = ['abierta', 'resuelta', 'descartada'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];

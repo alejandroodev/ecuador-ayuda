@@ -20,6 +20,7 @@ import { fail, idSchema, marks, nowIso, optionalText, parseLimit, readJson } fro
 import { placeOf, privatePub, publicPoint, publicPub, pubSelect, PUBLIC_WHERE } from '../privacy.js';
 import { publicPhotos } from './publications.js';
 import { givenItems } from './marks.js';
+import { upcomingCalls } from './calls.js';
 
 const inList = (values: readonly string[]) => values.map((s) => `'${s}'`).join(', ');
 const OPEN_NEEDS = `p.status IN (${inList(NEED_OPEN)})`;
@@ -253,7 +254,7 @@ mapRoutes.get('/', async (c) => {
   const db = c.get('db');
   await maybeMaintain(db);
   const q = c.req.query();
-  const layers = new Set((q.layers ?? 'needs,donations,points,deliveries,covered,given').split(','));
+  const layers = new Set((q.layers ?? 'needs,donations,points,deliveries,covered,given,calls').split(','));
   const bbox = parseBbox(q.bbox);
   const inBox = (p: { lat: number; lng: number }) => !bbox || (p.lat >= bbox[0] && p.lng >= bbox[1] && p.lat <= bbox[2] && p.lng <= bbox[3]);
   const filters = (kind: PubKind) => {
@@ -279,7 +280,7 @@ mapRoutes.get('/', async (c) => {
     return { where, params };
   };
 
-  const out: Record<string, unknown[]> = { needs: [], donations: [], points: [], deliveries: [], given: [] };
+  const out: Record<string, unknown[]> = { needs: [], donations: [], points: [], deliveries: [], given: [], calls: [] };
 
   if (layers.has('needs') || layers.has('covered')) {
     const { where, params } = filters('need');
@@ -339,6 +340,10 @@ mapRoutes.get('/', async (c) => {
     // Dónde ya se entregó ayuda (últimos 30 días): marcas a mano y entregas confirmadas.
     const category = q.category && (CATEGORIES as readonly string[]).includes(q.category) ? q.category : undefined;
     out.given = (await givenItems(db, { province: q.province, canton: q.canton, category })).filter(inBox);
+  }
+  if (layers.has('calls')) {
+    // Llamados vigentes: el punto de encuentro es público, se dibuja exacto.
+    out.calls = (await upcomingCalls(db, { province: q.province, canton: q.canton, limit: 300 })).filter(inBox);
   }
   if (layers.has('points')) {
     const rows = await db.all<Row>(

@@ -73,6 +73,12 @@ export function publicarView({ root }: ViewContext) {
             <span class="row-sub">Búscala en Necesidades y toca «Quiero ayudar». No hace falta publicar antes.</span></span>
           ${icon('chevron', 'chev')}
         </a></li>
+        <li><a class="row-link" href="#/llamar">
+          <span class="ico ico-call">${icon('broom')}</span>
+          <span class="row-main"><span class="row-title">Hacer un llamado</span>
+            <span class="row-sub">Una minga de limpieza, manos que hacen falta o un reparto de ayuda. La gente dice «Voy».</span></span>
+          ${icon('chevron', 'chev')}
+        </a></li>
         <li><a class="row-link" href="#/marcar">
           <span class="ico">${icon('pin')}</span>
           <span class="row-main"><span class="row-title">Marcar una entrega que ya hiciste</span>

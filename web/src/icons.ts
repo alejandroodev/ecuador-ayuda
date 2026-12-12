@@ -12,6 +12,7 @@ const P: Record<string, string> = {
   chevron: '<path d="m9 5 7 7-7 7"/>',
   back: '<path d="M15 5 8 12l7 7"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  broom: '<path d="M20 4 12.5 11.5"/><path d="m9.5 10 4.5 4.5"/><path d="M9.5 10C7 11 4.5 13.5 4 20c6.5-.5 9-3 10-5.5"/><path d="m7 17 2.5-2.5M10.5 18.5 12 16"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   shield: '<path d="M12 3.5 5 6v5.5c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/>',

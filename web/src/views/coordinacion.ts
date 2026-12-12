@@ -73,8 +73,9 @@ const ENTITY_LINK: Record<string, (id: string) => string> = {
   organization: (id) => `#/organizacion/${id}`,
   point: (id) => `#/centro/${id}`,
   mark: (id) => `#/marca/${id}`,
+  call: (id) => `#/llamado/${id}`,
 };
-const ENTITY_LABEL: Record<string, string> = { need: 'Necesidad', donation: 'Donación', organization: 'Organización', point: 'Centro', message: 'Mensaje', user: 'Cuenta', mark: 'Entrega marcada' };
+const ENTITY_LABEL: Record<string, string> = { need: 'Necesidad', donation: 'Donación', organization: 'Organización', point: 'Centro', message: 'Mensaje', user: 'Cuenta', mark: 'Entrega marcada', call: 'Llamado' };
 
 export async function coordinacionView({ root, query }: ViewContext) {
   mount(root, skeletonRows(4));

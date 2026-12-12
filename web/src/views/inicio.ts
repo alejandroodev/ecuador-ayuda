@@ -1,8 +1,10 @@
-// Inicio: qué es, acciones principales, lo urgente (o lo cercano), donaciones, resumen y organizaciones.
+// Inicio: qué es, acciones principales, lo urgente (o lo cercano), llamados, donaciones, resumen y organizaciones.
 import { provinceName } from '../../../src/shared/territory';
 import { $, busy, fmtNum, html, mount, on, toast, whenVisible } from '../dom';
 import { icon } from '../icons';
-import { api, type Org, type Pub } from '../api';
+import { api, type Call, type Org, type Pub } from '../api';
+import { callRow } from '../calls';
+import { savedData } from '../remember';
 import { emptyState, loadInto, loadStats, orgKindLabel, pubRow, skeletonRows, verificationTag } from '../components';
 import { state } from '../state';
 import { useGps } from '../location';
@@ -27,6 +29,10 @@ export function inicioView({ root }: ViewContext) {
             <h2 class="sec-title" id="h-urg"><span data-urg-title></span><a href="#/necesidades?sort=urgencia">Ver todas</a></h2>
             <div class="pad-x" data-urg-tools></div>
             <div data-urg></div>
+          </section>
+          <section class="card flush" aria-labelledby="h-calls">
+            <h2 class="sec-title" id="h-calls">Llamados: mingas y repartos<a href="#/llamados">Ver todos</a></h2>
+            <div data-calls></div>
           </section>
           <section class="card flush" aria-labelledby="h-don">
             <h2 class="sec-title" id="h-don">Donaciones disponibles<a href="#/donaciones">Ver todas</a></h2>
@@ -87,6 +93,25 @@ export function inicioView({ root }: ViewContext) {
     mount(box, skeletonRows(rows));
     later.push(whenVisible(box, run));
   };
+  // Los próximos llamados: primero los de la provincia que este teléfono recuerda, si hay alguno.
+  const callBox = $('[data-calls]', root)!;
+  const myProv = savedData().province_code ?? '';
+  lazyLoad(callBox, 2, () => loadInto(
+    callBox,
+    async () => {
+      const near = myProv ? await api.get<{ items: Call[] }>(`/calls?limit=3&province=${myProv}`) : { items: [] as Call[] };
+      return near.items.length ? near : api.get<{ items: Call[] }>('/calls?limit=3');
+    },
+    (r) =>
+      mount(
+        callBox,
+        r.items.length
+          ? html`<ul class="rows">${r.items.map(callRow)}</ul>`
+          : html`<p class="pad muted small">No hay llamados por ahora. ¿Organizas una minga o un reparto? <a href="#/llamar">Haz un llamado</a>.</p>`,
+      ),
+    2,
+  ));
+
   const donBox = $('[data-don]', root)!;
   lazyLoad(donBox, 3, () => loadInto(
     donBox,

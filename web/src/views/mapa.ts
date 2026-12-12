@@ -4,18 +4,20 @@ import { CATEGORIES, CATEGORY_LABELS, URGENCIES, URGENCY_LABELS } from '../../..
 import { getProvince, placeLabel } from '../../../src/shared/territory';
 import { $, $$, busy, html, listen, mount, on, toast, type Html } from '../dom';
 import { icon } from '../icons';
-import { api, type Given, type MapData, type MapDonation, type MapNeed, type Point } from '../api';
+import { api, type Call, type Given, type MapData, type MapDonation, type MapNeed, type Point } from '../api';
+import { CALL_ICON, callIcon, callKindLabel, callRow, callStatusTag, goingText, whenText } from '../calls';
 import { catIcon, deliveryModeLabel, errorBox, pointStatusLabel, pointTypeLabel, urgencyTag } from '../components';
 import { provinceOptions, selectOptions } from '../forms';
-import { L, clusterMarker, createMap, donationMarker, givenMarker, gridCluster, meMarker, needMarker, pointMarker, transitMarker } from '../map';
+import { L, callMarker, clusterMarker, createMap, donationMarker, givenMarker, gridCluster, meMarker, needMarker, pointMarker, transitMarker } from '../map';
 import { categoriesText, dayText, givenRow, peopleText } from '../given';
 import { useGps } from '../location';
 import { state } from '../state';
 import type { ViewContext } from '../router';
 
-type LayerKey = 'needs' | 'covered' | 'donations' | 'deliveries' | 'given' | 'points';
+type LayerKey = 'needs' | 'covered' | 'donations' | 'deliveries' | 'given' | 'calls' | 'points';
 const LAYERS: { key: LayerKey; label: string; cls: string }[] = [
   { key: 'needs', label: 'Necesidades', cls: 'lg-need' },
+  { key: 'calls', label: 'Llamados', cls: 'lg-calls' },
   { key: 'given', label: 'Ya entregado', cls: 'lg-given' },
   { key: 'covered', label: 'Cubiertas', cls: 'lg-covered' },
   { key: 'donations', label: 'Donaciones', cls: 'lg-donation' },
@@ -26,7 +28,7 @@ const LAYERS: { key: LayerKey; label: string; cls: string }[] = [
 export function mapaView({ root, query }: ViewContext) {
   const q = (k: string) => query.get(k) ?? '';
   const active = new Set<LayerKey>(
-    (q('capas') || 'needs,given,donations,deliveries,points').split(',').filter((k): k is LayerKey => LAYERS.some((l) => l.key === k)),
+    (q('capas') || 'needs,calls,given,donations,deliveries,points').split(',').filter((k): k is LayerKey => LAYERS.some((l) => l.key === k)),
   );
   mount(
     root,
@@ -68,6 +70,7 @@ export function mapaView({ root, query }: ViewContext) {
             <li><span class="mk mk-need mk-urg-alta"></span> Urgencia alta</li>
             <li><span class="mk mk-need mk-urg-media"></span> Urgencia media</li>
             <li><span class="mk mk-need mk-urg-baja"></span> Urgencia baja</li>
+            <li><span class="mk mk-call">${icon('broom')}</span> Llamado: minga, manos o reparto</li>
             <li><span class="mk mk-given">${icon('box')}</span> Ya se entregó ayuda aquí (30 días)</li>
             <li><span class="mk mk-need mk-covered">${icon('check')}</span> Necesidad cubierta (ya tiene quien dé)</li>
             <li><span class="mk mk-donation">${icon('heart')}</span> Donación disponible</li>
@@ -90,7 +93,7 @@ export function mapaView({ root, query }: ViewContext) {
   const form = $<HTMLFormElement>('[data-mfilters]', root)!;
   const status = $('[data-map-status]', root)!;
   const list = $('[data-map-list]', root)!;
-  let data: MapData = { needs: [], donations: [], points: [], deliveries: [], given: [] };
+  let data: MapData = { needs: [], donations: [], points: [], deliveries: [], given: [], calls: [] };
   let seq = 0;
   let focused = false;
 
@@ -139,12 +142,21 @@ export function mapaView({ root, query }: ViewContext) {
         ? html`<a class="btn btn-secondary btn-sm" href="#/marca/${g.id}">Ver detalle</a>`
         : html`<a class="btn btn-secondary btn-sm" href="#/necesidad/${g.need_id}">Ver la necesidad</a>`}</div>`.__html;
 
+  const callPopup = (c: Call) =>
+    html`<div class="pop"><div class="pop-tags"><span class="tag call">${callIcon(c.kind)} ${callKindLabel(c.kind)}</span>${callStatusTag(c)}</div>
+      <b>${c.title}</b>
+      <span class="small">${whenText(c)}</span>
+      <span class="muted">${c.meeting_point}</span>
+      ${c.kind !== 'reparto' && (c.going || c.people_needed) ? html`<span class="small">${goingText(c)}</span>` : ''}
+      <a class="btn btn-primary btn-sm" href="#/llamado/${c.id}">${c.kind === 'reparto' ? 'Ver el reparto' : c.status === 'abierto' ? 'Ver y decir «Voy»' : 'Ver el llamado'}</a></div>`.__html;
+
   type Item =
     | { lat: number; lng: number; kind: 'need'; v: MapNeed }
     | { lat: number; lng: number; kind: 'donation'; v: MapDonation }
     | { lat: number; lng: number; kind: 'point'; v: Point }
     | { lat: number; lng: number; kind: 'transit'; v: MapData['deliveries'][number] }
-    | { lat: number; lng: number; kind: 'given'; v: Given };
+    | { lat: number; lng: number; kind: 'given'; v: Given }
+    | { lat: number; lng: number; kind: 'call'; v: Call };
 
   const markers = new Map<string, L.Marker>();
   const draw = () => {
@@ -157,6 +169,7 @@ export function mapaView({ root, query }: ViewContext) {
       point: active.has('points') ? data.points.map((v) => ({ lat: Number(v.lat), lng: Number(v.lng), kind: 'point', v })) : [],
       transit: active.has('deliveries') ? data.deliveries.map((v) => ({ lat: v.lat, lng: v.lng, kind: 'transit', v })) : [],
       given: active.has('given') ? (data.given ?? []).map((v) => ({ lat: v.lat, lng: v.lng, kind: 'given', v })) : [],
+      call: active.has('calls') ? (data.calls ?? []).map((v) => ({ lat: v.lat, lng: v.lng, kind: 'call', v })) : [],
     };
     for (const [kind, items] of Object.entries(byKind)) {
       for (const g of gridCluster(items, zoom)) {
@@ -177,6 +190,9 @@ export function mapaView({ root, query }: ViewContext) {
         } else if (it.kind === 'point') {
           m = pointMarker(it.v.type, it.lat, it.lng, it.v.name).bindPopup(pointPopup(it.v));
           markers.set(`point:${it.v.id}`, m);
+        } else if (it.kind === 'call') {
+          m = callMarker(it.lat, it.lng, CALL_ICON[it.v.kind] ?? 'bell', `${callKindLabel(it.v.kind)}: ${it.v.title}`).bindPopup(callPopup(it.v));
+          markers.set(`call:${it.v.id}`, m);
         } else if (it.kind === 'given') {
           m = givenMarker(it.lat, it.lng, it.v.approx, `Ya se entregó: ${categoriesText(it.v.categories)}`).bindPopup(givenPopup(it.v));
           markers.set(`given:${it.v.id}`, m);
@@ -188,7 +204,7 @@ export function mapaView({ root, query }: ViewContext) {
         m.addTo(group);
       }
     }
-    const shown = byKind.need.length + byKind.donation.length + byKind.point.length + byKind.transit.length + byKind.given.length;
+    const shown = byKind.need.length + byKind.donation.length + byKind.point.length + byKind.transit.length + byKind.given.length + byKind.call.length;
     status.textContent = shown ? '' : 'No hay nada con estos filtros en el mapa.';
     if (!list.hidden) drawList();
   };
@@ -200,6 +216,7 @@ export function mapaView({ root, query }: ViewContext) {
     const dons = active.has('donations') ? [...data.donations].sort((a, b) => dist(a) - dist(b)) : [];
     const pts = active.has('points') ? [...data.points].sort((a, b) => dist(a) - dist(b)) : [];
     const given = active.has('given') ? [...(data.given ?? [])].sort((a, b) => dist(a) - dist(b)) : [];
+    const calls = active.has('calls') ? [...(data.calls ?? [])].sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
     const section = (title: string, rows: Html[], total: number) =>
       rows.length
         ? html`<section class="card flush"><h2 class="sec-title">${title} <span class="muted num">${total}</span></h2><ul class="rows">${rows}</ul></section>`
@@ -216,6 +233,7 @@ export function mapaView({ root, query }: ViewContext) {
           ),
           needs.length,
         )}
+        ${section('Llamados (por fecha)', calls.slice(0, 60).map(callRow), calls.length)}
         ${section('Ya se entregó (30 días)', given.slice(0, 60).map(givenRow), given.length)}
         ${section(
           'Donaciones',
@@ -233,7 +251,7 @@ export function mapaView({ root, query }: ViewContext) {
           ),
           pts.length,
         )}
-        ${!needs.length && !dons.length && !pts.length && !given.length ? html`<div class="card"><p class="muted">No hay nada con estos filtros.</p></div>` : ''}`,
+        ${!needs.length && !dons.length && !pts.length && !given.length && !calls.length ? html`<div class="card"><p class="muted">No hay nada con estos filtros.</p></div>` : ''}`,
     );
   };
 
@@ -259,13 +277,17 @@ export function mapaView({ root, query }: ViewContext) {
               ? `point:${q('centro')}`
               : q('marca')
                 ? `given:${q('marca')}`
-                : '';
+                : q('llamado')
+                  ? `call:${q('llamado')}`
+                  : '';
         const item = focus.startsWith('need:')
           ? data.needs.find((n) => n.id === q('necesidad'))
           : focus.startsWith('donation:')
             ? data.donations.find((d) => d.id === q('donacion'))
             : focus.startsWith('given:')
               ? (data.given ?? []).find((g) => g.id === q('marca'))
+              : focus.startsWith('call:')
+                ? (data.calls ?? []).find((x) => x.id === q('llamado'))
               : focus
                 ? data.points.find((x) => x.id === q('centro'))
                 : null;
