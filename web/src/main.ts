@@ -1,5 +1,5 @@
 // Arranque: rutas, configuración, sesión, campana de avisos, cuenta, pie de página y modo sin conexión.
-import { html, mount, on, timeAgo, $ } from './dom';
+import { html, mount, on, timeAgo, toast, $ } from './dom';
 import { icon } from './icons';
 import { api, type Me, type PublicConfig } from './api';
 import { isStaff, setConfig, setSession, setUnread, state, subscribe } from './state';
@@ -211,9 +211,22 @@ renderFooter();
 watchConnection();
 watchNetwork();
 renderSaverNote();
+/** Botón de ahorro de datos en la barra superior del celular. */
+function renderSaverTop() {
+  const b = $<HTMLButtonElement>('#saver-top')!;
+  b.setAttribute('aria-pressed', String(dataSaver()));
+  b.setAttribute('aria-label', `Ahorro de datos: ${dataSaver() ? 'activado' : 'desactivado'}`);
+  b.title = b.getAttribute('aria-label')!;
+}
+renderSaverTop();
 window.addEventListener('ea:saver', () => {
   renderFooter();
   renderSaverNote();
+  renderSaverTop();
+});
+on(document, 'click', '[data-saver-top]', () => {
+  setSaver(!dataSaver());
+  toast(dataSaver() ? 'Ahorro de datos activado: lista en lugar del mapa y fotos solo al tocarlas.' : 'Ahorro de datos desactivado.');
 });
 on(document, 'click', '[data-saver-toggle]', () => setSaver(!dataSaver()));
 window.addEventListener('ea:stale', (e) => {

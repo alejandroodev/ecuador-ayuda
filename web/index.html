@@ -33,6 +33,7 @@
         </nav>
         <div class="top-actions">
           <a class="btn btn-primary btn-sm top-publish" href="#/publicar" data-nav="publicar">Publicar</a>
+          <button class="icon-btn saver-top" id="saver-top" type="button" data-saver-top aria-pressed="false" aria-label="Ahorro de datos: desactivado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/><path d="M15.5 4.3A8.6 8.6 0 0 1 19.7 8.5"/><path d="M12 8v7.5M9 12.5l3 3 3-3"/></svg></button>
           <a class="icon-btn" id="bell" href="#/avisos" data-nav="avisos" aria-label="Avisos" hidden></a>
           <a class="account-btn" id="account" href="#/entrar" data-nav="mi" aria-label="Entrar o crear cuenta"></a>
         </div>
@@ -52,10 +53,11 @@
     <nav class="tabbar" aria-label="Secciones principales">
       <a href="#/" data-nav="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg><span>Inicio</span></a>
       <a href="#/mapa" data-nav="mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></svg><span>Mapa</span></a>
-      <a href="#/publicar" data-nav="publicar" class="tab-publish"><span class="tab-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Publicar</span></a>
       <a href="#/necesidades" data-nav="necesidades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11"/><path d="M10 10V5a1.5 1.5 0 0 1 3 0v5"/><path d="M13 10V6a1.5 1.5 0 0 1 3 0v6"/><path d="M16 9.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4.3 13a1.5 1.5 0 0 1 2.4-1.8L7 11.5"/></svg><span>Necesidades</span></a>
       <a href="#/donaciones" data-nav="donaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></svg><span>Donaciones</span></a>
+      <a href="#/llamados" data-nav="llamados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 12.5 11.5"/><path d="m9.5 10 4.5 4.5"/><path d="M9.5 10C7 11 4.5 13.5 4 20c6.5-.5 9-3 10-5.5"/><path d="m7 17 2.5-2.5M10.5 18.5 12 16"/></svg><span>Llamados</span></a>
     </nav>
+    <a class="fab" href="#/publicar" data-nav="publicar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Publicar</span></a>
     <div class="toasts" id="toasts" aria-live="polite"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
